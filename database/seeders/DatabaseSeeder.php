@@ -10,10 +10,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Data referensi: aman di semua lingkungan.
+        $this->call(ReferenceDataSeeder::class);
+
         if (app()->isProduction()) {
             return;
         }
 
-        $this->call(DemoUserSeeder::class);
+        $this->call(DemoSeeder::class);
     }
 }

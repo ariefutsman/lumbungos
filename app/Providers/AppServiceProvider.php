@@ -1,24 +1,60 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Domain\Tenancy\Models\Branch;
+use App\Domain\Tenancy\Models\Company;
+use App\Domain\Tenancy\Models\CompanyMember;
+use App\Domain\Tenancy\Models\Plan;
+use App\Domain\Tenancy\Models\Subscription;
+use App\Domain\Tenancy\Models\Warehouse;
+use App\Domain\Tenancy\Services\AccessGate;
+use App\Domain\Tenancy\Services\BranchAccess;
+use App\Domain\Tenancy\Services\CurrentCompany;
+use App\Filament\Http\Responses\LoginResponse;
+use App\Models\User;
+use App\Policies\BranchPolicy;
+use App\Policies\CompanyMemberPolicy;
+use App\Policies\CompanyPolicy;
+use App\Policies\PlanPolicy;
+use App\Policies\SubscriptionPolicy;
+use App\Policies\WarehousePolicy;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
+use Filament\Events\TenantSet;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        // Konteks perusahaan berlaku per request/job, tidak boleh bocor antar request.
+        $this->app->scoped(CurrentCompany::class);
+        $this->app->scoped(BranchAccess::class);
+
+        $this->app->bind(LoginResponseContract::class, LoginResponse::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        Gate::policy(Company::class, CompanyPolicy::class);
+        Gate::policy(Branch::class, BranchPolicy::class);
+        Gate::policy(Warehouse::class, WarehousePolicy::class);
+        Gate::policy(CompanyMember::class, CompanyMemberPolicy::class);
+        Gate::policy(Plan::class, PlanPolicy::class);
+        Gate::policy(Subscription::class, SubscriptionPolicy::class);
+
+        Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
+
+        Event::listen(TenantSet::class, function (TenantSet $event): void {
+            $tenant = $event->getTenant();
+
+            if ($tenant instanceof Company) {
+                app(CurrentCompany::class)->set($tenant);
+            }
+        });
     }
 }

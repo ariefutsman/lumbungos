@@ -92,10 +92,21 @@
     background-color: var(--lumbung-primary);
 }
 
-/* Menu user di kaki sidebar */
+/* Menu user di kaki sidebar & pengalih perusahaan */
 .fi-sidebar .fi-user-menu-trigger,
-.fi-sidebar .fi-user-menu-trigger-text {
+.fi-sidebar .fi-user-menu-trigger-text,
+.fi-sidebar .fi-tenant-menu-trigger,
+.fi-sidebar .fi-tenant-menu-trigger-tenant-name {
     color: var(--lumbung-bg);
+}
+
+.fi-sidebar .fi-tenant-menu-trigger-current-tenant-label,
+.fi-sidebar .fi-tenant-menu-trigger > .fi-icon {
+    color: var(--lumbung-on-primary-subtle);
+}
+
+.fi-sidebar .fi-tenant-menu-trigger:hover {
+    background-color: rgb(245 247 246 / 0.08);
 }
 
 
@@ -155,4 +166,277 @@
 .lumbung-money {
     font-variant-numeric: tabular-nums;
     text-align: right;
+}
+
+/* ---------- Halaman masuk & registrasi (DESIGN 5.1) ---------- */
+.lumbung-auth {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 100vh;
+    background-color: var(--lumbung-bg);
+}
+
+.lumbung-auth-brand {
+    flex: 1 1 480px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 40px;
+    padding: 56px 64px;
+    background-color: var(--lumbung-primary);
+    color: var(--lumbung-on-primary-muted);
+}
+
+.lumbung-auth-headline {
+    max-width: 520px;
+    margin: 0 0 32px;
+    font-family: var(--lumbung-heading-font);
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--lumbung-bg);
+}
+
+.lumbung-auth-points {
+    display: grid;
+    gap: 16px;
+    max-width: 520px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 17px;
+    line-height: 1.5;
+}
+
+.lumbung-auth-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.lumbung-auth-point-marker {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    margin-top: 8px;
+    border-radius: 3px;
+    background-color: var(--lumbung-accent);
+}
+
+.lumbung-auth-footer {
+    margin: 0;
+    font-size: 14px;
+    color: var(--lumbung-on-primary-subtle);
+}
+
+.lumbung-auth-main {
+    flex: 1 1 420px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 24px;
+    background-color: var(--lumbung-bg);
+}
+
+.lumbung-auth-form {
+    width: 100%;
+    max-width: 400px;
+}
+
+.lumbung-auth-header {
+    margin-bottom: 28px;
+}
+
+.lumbung-auth-title {
+    margin: 0;
+    font-family: var(--lumbung-heading-font);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--lumbung-text);
+}
+
+.lumbung-auth-subtitle {
+    margin: 8px 0 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-auth-page .fi-btn.fi-color-primary {
+    min-height: 50px;
+    font-size: 16px;
+}
+
+.lumbung-auth-switch {
+    margin: 24px 0 0;
+    text-align: center;
+    font-size: 15px;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-auth-link {
+    font-weight: 600;
+    color: var(--lumbung-primary);
+    text-decoration: none;
+}
+
+.lumbung-auth-link:hover {
+    color: var(--lumbung-primary-hover);
+    text-decoration: underline;
+}
+
+@media (max-width: 900px) {
+    .lumbung-auth-brand {
+        flex-basis: 100%;
+        gap: 24px;
+        padding: 32px 24px;
+    }
+
+    .lumbung-auth-headline {
+        margin-bottom: 0;
+        font-size: 30px;
+    }
+
+    .lumbung-auth-points {
+        margin-top: 24px;
+    }
+
+    .lumbung-auth-footer {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .lumbung-auth-points {
+        display: none;
+    }
+}
+
+/* ---------- Pilih perusahaan ---------- */
+.lumbung-picker-body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--lumbung-bg);
+    font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+}
+
+.lumbung-picker {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 56px 24px;
+}
+
+.lumbung-picker-header {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 28px;
+}
+
+.lumbung-picker-header .lumbung-auth-title {
+    margin-top: 24px;
+}
+
+.lumbung-picker-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lumbung-picker-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 44px;
+    padding: 18px 20px;
+    border: 1px solid var(--lumbung-border);
+    border-radius: 16px;
+    background-color: var(--lumbung-surface);
+    color: var(--lumbung-text);
+    text-decoration: none;
+}
+
+.lumbung-picker-card:hover,
+.lumbung-picker-card:focus-visible {
+    border-color: var(--lumbung-primary);
+    outline: none;
+}
+
+.lumbung-picker-avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    background-color: var(--lumbung-accent);
+    color: var(--lumbung-primary);
+    font-weight: 600;
+}
+
+.lumbung-picker-text {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+}
+
+.lumbung-picker-name {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.lumbung-picker-meta {
+    font-size: 14px;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-picker-suspended {
+    color: #a33a12;
+    font-weight: 600;
+}
+
+.lumbung-picker-open {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--lumbung-primary);
+}
+
+.lumbung-picker-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 28px;
+    font-size: 15px;
+}
+
+.lumbung-picker-logout {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--lumbung-border-input);
+    border-radius: 10px;
+    background-color: var(--lumbung-surface);
+    color: var(--lumbung-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* ---------- Banner mode baca-saja ---------- */
+.lumbung-read-only-banner {
+    margin-bottom: 16px;
+    padding: 14px 18px;
+    border: 1px solid #f0dcae;
+    border-radius: 16px;
+    background-color: #fbf1dc;
+    color: #7a4c08;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
 }

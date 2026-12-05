@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
-use App\Filament\AvatarProviders\InitialsAvatarProvider;
+use App\Domain\Tenancy\Models\Company;
+use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\Dashboard;
-use App\Support\Theme\BrandPalette;
+use App\Filament\Pages\Tenancy\EditCompanyProfile;
+use App\Filament\Pages\Tenancy\RegisterCompany;
+use App\Filament\PanelStyling;
+use App\Http\Controllers\CompanyPickerController;
+use App\Http\Middleware\EnsureCompanyIsActive;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -14,7 +20,8 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Support\Colors\Color;
+use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -22,54 +29,56 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+/**
+ * Panel aplikasi perusahaan: /app/{company:slug} (PRD 4).
+ */
 class AppPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        return PanelStyling::apply($panel)
             ->default()
             ->id('app')
             ->path('app')
-            ->login()
-            ->brandName('LumbungOS')
-            // Sidebar hijau memakai lockup terang; halaman tamu (masuk) berlatar terang memakai lockup gelap.
-            ->brandLogo(fn (): View => view('components.brand-logo', [
-                'variant' => auth()->check() ? 'light-text' : 'dark-text',
-                'size' => 'sm',
-            ]))
-            ->brandLogoHeight('2.25rem')
-            ->favicon(asset('images/brand/favicon.svg'))
-            // Palet dibuat dari warna DESIGN 2.1; Color::hex() bawaan menormalkan kecerahan sehingga warnanya bergeser.
-            ->colors([
-                'primary' => BrandPalette::make(BrandPalette::PRIMARY, anchor: 600),
-                'warning' => BrandPalette::make(BrandPalette::ACCENT, anchor: 400),
-                'success' => BrandPalette::make(BrandPalette::SUCCESS, anchor: 600),
-                'danger' => BrandPalette::make(BrandPalette::DANGER, anchor: 600),
-                'gray' => Color::Slate,
+            ->tenant(Company::class, slugAttribute: 'slug')
+            ->tenantRegistration(RegisterCompany::class)
+            ->tenantProfile(EditCompanyProfile::class)
+            ->tenantMiddleware([
+                EnsureCompanyIsActive::class,
+            ], isPersistent: true)
+            ->registration(Register::class)
+            ->passwordReset()
+            ->profile(isSimple: false)
+            // 2FA opsional lewat aplikasi authenticator, diaktifkan user di halaman profil (PRD 16).
+            ->multiFactorAuthentication([
+                AppAuthentication::make()
+                    ->brandName('LumbungOS')
+                    ->recoverable(),
             ])
-            ->defaultAvatarProvider(InitialsAvatarProvider::class)
-            ->darkMode(false)
-            ->topbar(false)
-            ->sidebarCollapsibleOnDesktop()
-            ->viteTheme('resources/css/filament/app/theme.css')
+            ->authenticatedRoutes(function (): void {
+                Route::get('pilih-perusahaan', CompanyPickerController::class)->name('company-picker');
+            })
+            ->renderHook(
+                PanelsRenderHook::CONTENT_START,
+                fn (): View => view('filament.partials.read-only-banner'),
+            )
             ->navigationGroups([
-                NavigationGroup::make(fn (): string => __('app.navigation.sales')),
-                NavigationGroup::make(fn (): string => __('app.navigation.purchasing')),
-                NavigationGroup::make(fn (): string => __('app.navigation.cash_bank')),
-                NavigationGroup::make(fn (): string => __('app.navigation.inventory')),
-                NavigationGroup::make(fn (): string => __('app.navigation.accounting')),
-                NavigationGroup::make(fn (): string => __('app.navigation.reports')),
-                NavigationGroup::make(fn (): string => __('app.navigation.tax')),
-                NavigationGroup::make(fn (): string => __('app.navigation.settings')),
+                NavigationGroup::make(fn (): string => __('app.navigation.sales'))->icon(Heroicon::OutlinedArrowTrendingUp),
+                NavigationGroup::make(fn (): string => __('app.navigation.purchasing'))->icon(Heroicon::OutlinedShoppingCart),
+                NavigationGroup::make(fn (): string => __('app.navigation.cash_bank'))->icon(Heroicon::OutlinedBuildingLibrary),
+                NavigationGroup::make(fn (): string => __('app.navigation.inventory'))->icon(Heroicon::OutlinedCube),
+                NavigationGroup::make(fn (): string => __('app.navigation.accounting'))->icon(Heroicon::OutlinedBookOpen),
+                NavigationGroup::make(fn (): string => __('app.navigation.reports'))->icon(Heroicon::OutlinedDocumentText),
+                NavigationGroup::make(fn (): string => __('app.navigation.tax'))->icon(Heroicon::OutlinedReceiptPercent),
+                NavigationGroup::make(fn (): string => __('app.navigation.settings'))->icon(Heroicon::OutlinedCog6Tooth),
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,
             ])
