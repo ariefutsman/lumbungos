@@ -43,7 +43,7 @@ final class CopyDefaultChartOfAccounts implements CompanySetupStep
     }
 
     /**
-     * @return list<array{code: string, name: string, type: string, parent: string|null, header: bool, normal: string|null, cash_bank: bool}>
+     * @return list<array{code: string, name: string, type: string, parent: string|null, header: bool, normal: string|null, cash_bank: bool, cash_bank_type: string|null}>
      */
     public static function template(): array
     {

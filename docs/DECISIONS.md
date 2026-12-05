@@ -186,3 +186,64 @@ Format: tanggal · fase · keputusan · alasan.
 - Hak akses: Bagan Akun, Akun Default → `coa.manage`; Jurnal Umum → `journal.*`; Saldo Awal → `journal.create` + `journal.post`; Buku Besar, laporan Jurnal Umum, Neraca Saldo → `report.financial_view` (Admin lihat saja); Tahun Buku → `period.close_month`; Penomoran → `company.update`.
 - Ekspor PDF/Excel laporan dikerjakan di Fase 11; audit log lengkap (activitylog) di Fase 8. Di Fase 2 tercatat `posted_by/at`, `voided_by/at`, dan alasan void.
 - Akun demo baru: `akuntan@lumbungos.test` (Akuntan, Toko Maju Jaya).
+
+### D-035 · Akun override kategori & produk
+- Kategori dan produk punya 4 akun override opsional: penjualan (pendapatan/pendapatan lain), persediaan (aset), HPP (HPP/beban), dan beban/pembelian (beban, HPP, beban lain, atau aset). Pelanggan punya akun piutang override (aset). Akun harus akun detail yang aktif.
+- Urutan pemakaian di transaksi: **produk → kategori → akun default perusahaan** (`Product::resolveAccountId`). Dipakai mulai fase penjualan/pembelian.
+- Akun yang dirujuk master data (override, akun piutang pelanggan, rekening kas/bank, akun tarif pajak) tidak bisa dihapus atau dinonaktifkan (`AccountUsageService`). Pengecualian: akun rekening kas/bank boleh dinonaktifkan (rekening ditutup).
+- **Status:** disetujui pemilik proyek (poin 7 rencana Fase 3).
+
+### D-036 · PPN mengikuti status PKP penjual
+- `TaxCalculator` menerima `chargesVat` = apakah penjual memungut PPN. Untuk penjualan nilainya status PKP **perusahaan** (pengaturan pajak); status PKP pelanggan hanya informasi untuk faktur pajak/laporan.
+- Untuk pembelian nilainya status PKP supplier. Bila perusahaan tidak PKP, PPN dari supplier masuk ke harga pokok/beban (PRD 9.1), diatur di fase pembelian.
+- **Status:** disetujui pemilik proyek (poin 1).
+
+### D-037 · Tarif & pengaturan pajak
+- `tax_rates.rate` dalam persen `DECIMAL(9,4)`; pengali DPP disimpan sebagai pecahan bilangan bulat (`dpp_multiplier_numerator/denominator`, mis. 11/12) agar tepat tanpa pembulatan.
+- Akun pajak per tarif **opsional**: kosong = akun default perusahaan sesuai sisi transaksi (PPN Keluaran/Masukan, Utang PPh/Pajak Dibayar di Muka). Satu akun per tarif tidak cukup karena PPN dan PPh punya dua sisi.
+- Onboarding (PRD 4 langkah 3) membuat 7 tarif default PRD 9.2 tanpa masa berlaku, plus pengaturan bawaan yang paling aman: **tidak PKP, harga belum termasuk PPN, PPh Final UMKM nonaktif, pembulatan HALF_UP ke rupiah penuh**.
+- Pengaturan disimpan di `company_settings` (`tax.is_pkp`, `tax.prices_include_vat`, `tax.pph_final_umkm_enabled`, `tax.default_vat_rate_id`, `tax.rounding_mode`, `tax.rounding_precision`).
+- **Tambahan kecil di luar PRD 9.1:** `tax.default_vat_rate_id` (tarif PPN yang otomatis dipilih di dokumen baru, bawaan PPN12) agar tarif tidak di-hardcode. Perusahaan PKP wajib mengisinya; tarif PPN default tidak bisa dinonaktifkan atau dihapus.
+- Pilihan pembulatan: metode HALF_UP / selalu ke atas / selalu ke bawah, ketelitian rupiah penuh atau 2 desimal.
+- PPh Final UMKM tidak dihitung per dokumen (ditolak oleh `TaxCalculator`); perhitungan bulanan dikerjakan di fase pajak/tutup buku.
+- Tarif bawaan **wajib diverifikasi konsultan pajak klien** sebelum produksi (PRD 9). Peringatan ini tampil di halaman Tarif & Pengaturan Pajak.
+- **Status:** disetujui pemilik proyek.
+
+### D-038 · Cara kerja `TaxCalculator` (PRD 9.3)
+- Pajak dihitung **sekali per dokumen** dari total DPP baris yang kena pajak, lalu dibagi ke baris untuk rincian laporan.
+- Pembagian proporsional (`ProportionalAllocator`): setiap bagian dibulatkan HALF_UP, lalu **sisa pembulatan masuk baris dengan nilai terbesar**, sehingga jumlah rincian selalu sama persis dengan total dokumen.
+- Diskon dokumen dibagi proporsional ke semua baris (kena PPN maupun tidak) dengan skala 2 desimal, setelah diskon baris.
+- Exclusive: `PPN = bulat(DPP × tarif × pengali)` dihitung dengan pecahan tepat; DPP pajak tidak dibulatkan dulu. DPP pajak (DPP nilai lain) tetap disimpan 2 desimal untuk faktur pajak.
+- PPh dihitung dari DPP baris yang ditandai kena PPh (mis. jasa), bukan dari nilai termasuk PPN. Satu tarif PPh per dokumen.
+- Semua hitungan memakai brick/math (desimal/pecahan), tanpa float. Qty × harga dibulatkan HALF_UP ke 2 desimal.
+- **Status:** disetujui pemilik proyek (poin 2 & 4).
+
+### D-039 · Harga termasuk PPN (inclusive)
+- `DPP = bulat(total / (1 + tarif × pengali))` memakai aturan pembulatan perusahaan, lalu `PPN = total − DPP`. Contoh: Rp 111.000 dengan PPN 12% × 11/12 → DPP 100.000, PPN 11.000; Rp 100.000 → DPP 90.090, PPN 9.910.
+- PRD tidak mengatur pembulatan DPP; pilihan ini membuat DPP rupiah penuh dan total tetap sama dengan harga.
+- **Status:** disetujui pemilik proyek (poin 3). **Disarankan diverifikasi konsultan pajak** sebelum produksi.
+
+### D-040 · Satuan, konversi, dan kode master
+- Satuan bawaan saat onboarding: PCS, BOX, KG, LTR, UNIT, JAM (bisa diubah/ditambah).
+- `product_units.ratio` = jumlah satuan dasar dalam satu satuan itu (1 BOX = 12 PCS → rasio 12). Satuan dasar selalu punya baris berasio 1 yang dikelola otomatis; satuan tidak boleh ganda per produk.
+- Satuan yang sudah dipakai produk tidak bisa dihapus (cukup dinonaktifkan). Kategori yang masih dipakai produk tidak bisa dihapus.
+- Kode pelanggan, supplier, satuan, tarif pajak, dan SKU produk diisi manual, disimpan huruf kapital, unik per perusahaan (data terhapus diabaikan). Nama kategori unik tanpa membedakan huruf besar/kecil.
+- Minimum stok hanya untuk produk stok; produk non-stok/jasa disimpan 0.
+- **Status:** disetujui pemilik proyek (poin 6 & 8).
+
+### D-041 · Rekening kas & bank
+- Rekening baru bisa **membuat akun COA detail** `is_cash_bank` di bawah header aset yang dipilih (induk bawaan mengikuti rekening sejenis, kode disarankan otomatis, lewat `SaveAccountAction`), atau **menautkan** akun kas/bank yang sudah ada.
+- Nama dan status aktif rekening adalah milik akun COA. Kode dan induk diubah di Bagan Akun.
+- Menghapus rekening hanya menghapus detailnya; akun COA dan saldonya tetap ada. Selama punya detail rekening, akun COA tidak bisa dihapus atau dicabut tanda kas/bank-nya.
+- Cabang rekening opsional (kosong = dipakai semua cabang). User yang dibatasi cabang hanya melihat rekening bersama dan rekening cabangnya.
+- Onboarding membuat detail untuk akun kas/bank template (Kas Besar, Kas Kecil = kas; Bank = bank). Template COA kini menandai jenisnya (`cash_bank_type`).
+- Hak akses: kelola = `coa.manage` (Owner & Akuntan), karena membuat/mengubah akun COA; lihat = `cash.view` atau `coa.manage`. PRD 5 tidak mengatur baris ini, jadi dipilih opsi paling aman.
+- **Status:** disetujui pemilik proyek (poin 5). Hak akses kelola adalah asumsi; bisa diperluas ke Admin bila diminta.
+
+### D-042 · Lain-lain Fase 3
+- Model ditempatkan di domain yang sudah ada: `Sales` (pelanggan), `Purchasing` (supplier), `Inventory` (produk, kategori, satuan), `CashBank` (rekening), `Tax` (tarif, pengaturan, kalkulator). Aturan pilihan akun & kode bersama di `app/Domain/Shared`.
+- Hak akses: master pelanggan/supplier/produk/kategori/satuan → `master.view` / `master.manage` (Kasir lihat saja); Tarif Pajak → dikelola `tax.manage`, dilihat peran dengan `master.view`; Pengaturan Pajak → `tax.manage`.
+- Batas kredit pelanggan kosong = tanpa batas. Peringatan/blokir batas kredit dikerjakan di fase penjualan (PRD 7.2).
+- Hapus pelanggan, supplier, produk, dan tarif pajak memakai soft delete. Pemeriksaan "sudah dipakai transaksi" ditambahkan di fase transaksi terkait.
+- Perusahaan yang dibuat sebelum Fase 3 dilengkapi dengan `php artisan lumbungos:sync-company-defaults` (idempoten).
+- `App\Filament\Support\DomainAction::run()` menampilkan pelanggaran aturan bisnis sebagai notifikasi, juga di aksi tabel dan modal.

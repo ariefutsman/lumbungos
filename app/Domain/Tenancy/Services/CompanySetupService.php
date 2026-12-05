@@ -8,6 +8,9 @@ use App\Domain\Accounting\Setup\CopyDefaultChartOfAccounts;
 use App\Domain\Accounting\Setup\CreateCurrentFiscalYear;
 use App\Domain\Accounting\Setup\CreateDefaultAccountMappings;
 use App\Domain\Accounting\Setup\CreateDefaultDocumentNumberFormats;
+use App\Domain\CashBank\Setup\CreateDefaultCashBankAccounts;
+use App\Domain\Inventory\Setup\CreateDefaultUnits;
+use App\Domain\Tax\Setup\CreateDefaultTaxSettings;
 use App\Domain\Tenancy\Contracts\CompanySetupStep;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Setup\AssignOwner;
@@ -18,8 +21,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Onboarding perusahaan baru (PRD 4). Langkah dijalankan berurutan dalam satu transaksi.
  *
- * Langkah 1 (cabang & gudang), 2 (COA), 4 (akun default), 5 (periode), 6 (penomoran), dan 7 (Owner).
- * Langkah 3 (pengaturan pajak default) ditambahkan di Fase 3.
+ * Langkah 1 (cabang & gudang), 2 (COA), 3 (pajak default), 4 (akun default), 5 (periode), 6 (penomoran), dan 7 (Owner),
+ * ditambah satuan bawaan dan detail rekening kas/bank dari template COA (Fase 3).
  */
 final class CompanySetupService
 {
@@ -27,9 +30,12 @@ final class CompanySetupService
     private const STEPS = [
         CreateDefaultBranchAndWarehouse::class,
         CopyDefaultChartOfAccounts::class,
+        CreateDefaultTaxSettings::class,
         CreateDefaultAccountMappings::class,
         CreateCurrentFiscalYear::class,
         CreateDefaultDocumentNumberFormats::class,
+        CreateDefaultUnits::class,
+        CreateDefaultCashBankAccounts::class,
         AssignOwner::class,
     ];
 

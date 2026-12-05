@@ -6,28 +6,30 @@ declare(strict_types=1);
  * Template bagan akun default (PRD 6.2). Disalin ke tabel `accounts` setiap perusahaan saat onboarding;
  * setelah itu perusahaan bebas mengubahnya. Urutan penting: induk harus muncul sebelum anaknya.
  *
- * Kolom: code, name, type, parent (kode induk), header, normal (null = bawaan tipe), cash_bank.
+ * Kolom: code, name, type, parent (kode induk), header, normal (null = bawaan tipe), cash_bank (null / 'cash' / 'bank').
+ * Akun kas/bank sekaligus mendapat detail rekening di `cash_bank_accounts` (D-041).
  * Akun kontra memakai saldo normal kebalikan dari tipenya (asumsi D-028, wajib diverifikasi akuntan).
  */
 
-$account = fn (string $code, string $name, string $type, ?string $parent, bool $header = false, ?string $normal = null, bool $cashBank = false): array => [
+$account = fn (string $code, string $name, string $type, ?string $parent, bool $header = false, ?string $normal = null, ?string $cashBank = null): array => [
     'code' => $code,
     'name' => $name,
     'type' => $type,
     'parent' => $parent,
     'header' => $header,
     'normal' => $normal,
-    'cash_bank' => $cashBank,
+    'cash_bank' => $cashBank !== null,
+    'cash_bank_type' => $cashBank,
 ];
 
 return [
     $account('1', 'ASET', 'asset', null, header: true),
     $account('1-1', 'Aset Lancar', 'asset', '1', header: true),
     $account('1-1100', 'Kas', 'asset', '1-1', header: true),
-    $account('1-1101', 'Kas Besar', 'asset', '1-1100', cashBank: true),
-    $account('1-1102', 'Kas Kecil', 'asset', '1-1100', cashBank: true),
+    $account('1-1101', 'Kas Besar', 'asset', '1-1100', cashBank: 'cash'),
+    $account('1-1102', 'Kas Kecil', 'asset', '1-1100', cashBank: 'cash'),
     $account('1-1200', 'Bank', 'asset', '1-1', header: true),
-    $account('1-1201', 'Bank (rekening utama)', 'asset', '1-1200', cashBank: true),
+    $account('1-1201', 'Bank (rekening utama)', 'asset', '1-1200', cashBank: 'bank'),
     $account('1-1300', 'Piutang Usaha', 'asset', '1-1'),
     $account('1-1400', 'Persediaan Barang Dagang', 'asset', '1-1'),
     $account('1-1500', 'PPN Masukan', 'asset', '1-1'),

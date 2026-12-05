@@ -291,6 +291,8 @@ return [
         'account_header_has_lines' => 'Akun yang sudah punya transaksi tidak bisa dijadikan header.',
         'account_detail_has_children' => 'Akun yang punya sub-akun tidak bisa dijadikan akun detail.',
         'account_mapped' => 'Akun ini dipakai sebagai akun default. Ganti dulu di menu Akun Default.',
+        'account_in_use' => 'Akun ini dipakai di master data (kategori, produk, pelanggan, rekening kas/bank, atau tarif pajak). Ganti dulu di sana.',
+        'account_cash_bank_linked' => 'Akun ini terhubung ke rekening kas/bank. Hapus dulu rekeningnya di menu Rekening Kas & Bank.',
         'account_has_active_children' => 'Nonaktifkan dulu sub-akun yang masih aktif.',
         'account_delete_system' => 'Akun sistem tidak boleh dihapus.',
         'account_delete_has_lines' => 'Akun yang sudah punya transaksi tidak boleh dihapus; nonaktifkan saja.',

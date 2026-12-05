@@ -110,13 +110,54 @@ Tampilan dicek dengan Chrome headless (1440 px; Neraca Saldo juga 390 px): Jurna
 
 ### Belum / ditunda
 - **Asumsi D-028 (akun kontra & saldo normal) perlu diverifikasi akuntan** sebelum produksi.
-- Langkah onboarding 3 (pengaturan pajak default) → Fase 3.
+- ~~Langkah onboarding 3 (pengaturan pajak default)~~ → selesai di Fase 3.
 - Tutup/buka periode & tahun, `period_balances` → Fase 10.
 - Ekspor PDF/Excel laporan → Fase 11. Audit log lengkap → Fase 8.
 - Jurnal berulang (opsional v1.1) belum dikerjakan.
 
+## Fase 3 — Master Data & Pajak ✅ Selesai (6 Des 2026)
+
+### Selesai
+- **Database:** `units`, `product_categories`, `products`, `product_units`, `customers`, `suppliers`, `cash_bank_accounts`, `tax_rates`. Semua punya `company_id`, blame, soft delete (kecuali `product_units`), kode unik per perusahaan (partial index), CHECK constraint untuk tipe, nilai ≥ 0, rasio > 0, tarif 0–100, dan masa berlaku. Uang `DECIMAL(20,2)`, qty/rasio `DECIMAL(20,4)`. Migration bisa di-rollback.
+- **Pajak** (`app/Domain/Tax`):
+  - `TaxCalculator`: inclusive/exclusive, pengali DPP, diskon baris & dokumen, PPN per dokumen, PPh dari DPP, pembulatan sesuai pengaturan, rincian per baris yang jumlahnya selalu sama dengan total (D-038, D-039).
+  - `TaxSettingsService` (PKP, harga termasuk PPN, PPh Final UMKM, tarif PPN default, pembulatan), action simpan/hapus tarif & simpan pengaturan.
+- **Onboarding:** langkah 3 (7 tarif PRD 9.2 + pengaturan pajak default), satuan bawaan, detail rekening kas/bank untuk akun template. Perintah `php artisan lumbungos:sync-company-defaults` untuk perusahaan lama.
+- **Master data:** action simpan/hapus pelanggan, supplier, kategori (akun override), satuan, produk (konversi satuan), rekening kas/bank (buat akun COA baru atau tautkan). Akun COA yang dipakai master data terlindungi dari hapus/nonaktif (D-035, D-041).
+- **UI Filament:**
+  - Penjualan → Pelanggan; Pembelian → Supplier; Kas & Bank → Rekening Kas & Bank; Persediaan → Produk, Kategori Produk, Satuan (modal).
+  - Pajak → Tarif Pajak (tarif, pengali DPP, tarif efektif, penanda PPN default), Pengaturan Pajak.
+- **Policy:** Customer, Supplier, Product, ProductCategory, Unit (`master.*`), CashBankAccount (`cash.view` / `coa.manage`), TaxRate (`tax.manage`).
+- **Data demo:** Toko Maju Jaya berisi 3 pelanggan, 2 supplier, 3 kategori, 4 produk (dengan konversi BOX), rekening Bank Mandiri & BCA Bandung.
+- **Test:** 476 test lulus (1.398 asersi) di PostgreSQL; Pint bersih.
+
+### Acceptance Criteria Fase 3
+| AC | Status | Bukti |
+|---|---|---|
+| Unit test `TaxCalculator` minimal 10 skenario | ✅ | `tests/Unit/TaxCalculatorTest.php`: 20 skenario (29 kasus dengan dataset) |
+| — inclusive | ✅ | inclusive DPP nilai lain 11/12, inclusive DPP penuh, pembulatan DPP inclusive, PPh pada harga inclusive |
+| — exclusive | ✅ | exclusive DPP nilai lain 11/12, exclusive DPP penuh (barang mewah) |
+| — diskon | ✅ | diskon baris, diskon dokumen proporsional, sisa pembulatan diskon ke baris terbesar, validasi diskon > nilai |
+| — non-PKP | ✅ | penjual bukan PKP (exclusive & inclusive), PPh 4(2) sewa dari pemilik non-PKP |
+| — PPh 23 | ✅ | PPh 23 dari DPP (exclusive & inclusive), PPh hanya pada baris jasa |
+| — DPP nilai lain | ✅ | pengali 11/12 (DPP pajak 916.666,67, PPN 110.000), tarif efektif 11% |
+| Tambahan | ✅ | PPN 0%, campuran baris kena/tidak kena PPN, HALF_UP vs pembulatan bankir, 4 aturan pembulatan, pajak per dokumen ≠ jumlah pembulatan per baris, qty desimal tanpa float, tolak tarif salah jenis & PPh Final UMKM |
+| Tarif & pengaturan dari database, tidak di-hardcode | ✅ | `tests/Feature/MasterData/TaxRateTest.php`, `MasterSetupTest.php` |
+| Master data terisolasi per perusahaan & matriks PRD 5 | ✅ | `MasterDataAccessTest.php` (52 kombinasi halaman × peran, URL perusahaan lain → 404, mode baca-saja), `MasterSetupTest.php`, `ProductTest.php` |
+| `php artisan test` hijau & Pint bersih | ✅ | 476 lulus; Pint passed |
+
+Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pelanggan, Supplier, Produk (form + konversi satuan), Kategori, Satuan, Rekening Kas & Bank (daftar, buat, ubah), Tarif Pajak, Pengaturan Pajak.
+
+### Belum / ditunda
+- **Verifikasi konsultan pajak** untuk tarif bawaan (PRD 9) dan rumus DPP inclusive (D-039) sebelum produksi.
+- Pemakaian akun override, batas kredit, dan tarif pajak di transaksi → Fase 4–7 (persediaan, penjualan, pembelian, kas & bank).
+- Pemeriksaan "sudah dipakai transaksi" sebelum menghapus pelanggan/supplier/produk/tarif/satuan dasar → Fase 4–7.
+- Saldo rekening kas/bank real-time (PRD 7.4) → Fase 7.
+- PPh Final UMKM bulanan (PRD 9.3) → Fase 10; laporan pajak (PRD 9.4) → Fase 11.
+- Impor Excel master data (PRD 10.1) → Fase 9.
+
 ## Langkah berikutnya
-Fase 3 — Master Data & Pajak (PRD Bagian 14).
+Fase 4 — Persediaan (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

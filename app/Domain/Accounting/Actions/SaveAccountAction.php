@@ -9,6 +9,7 @@ use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Services\AccountMappingService;
+use App\Domain\Accounting\Services\AccountUsageService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,11 +18,15 @@ use Illuminate\Support\Facades\DB;
  * - Induk harus akun header dengan tipe yang cocok (AccountType::canBeChildOf), dan tidak boleh membentuk lingkaran.
  * - Akun yang sudah punya transaksi atau anak tidak boleh berganti tipe atau header/detail.
  * - Akun sistem: kode, nama, dan keterangan boleh diubah; tipe, header/detail, dan status aktif dikunci.
- * - Akun yang dipakai sebagai akun default tidak boleh dinonaktifkan.
+ * - Akun yang dipakai sebagai akun default atau dirujuk master data tidak boleh dinonaktifkan.
+ * - Akun yang menjadi rekening kas/bank harus tetap akun kas/bank.
  */
 final class SaveAccountAction
 {
-    public function __construct(private readonly AccountMappingService $mappings) {}
+    public function __construct(
+        private readonly AccountMappingService $mappings,
+        private readonly AccountUsageService $usage,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -67,6 +72,10 @@ final class SaveAccountAction
                 'is_cash_bank' => ! $isHeader && $type === AccountType::Asset && (bool) ($data['is_cash_bank'] ?? false),
                 'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
             ]);
+
+            if (! $isNew && $account->isDirty('is_cash_bank') && ! $account->is_cash_bank && $this->usage->isCashBankAccount($account)) {
+                throw AccountingException::make('account_cash_bank_linked');
+            }
 
             if ($account->code === '' || $account->name === '') {
                 throw AccountingException::make('account_code_name_required');
@@ -137,6 +146,10 @@ final class SaveAccountAction
         if (! $isActive && $account->is_active) {
             if ($this->mappings->isMapped($account)) {
                 throw AccountingException::make('account_mapped');
+            }
+
+            if ($this->usage->isUsedByMasterData($account, includeCashBank: false)) {
+                throw AccountingException::make('account_in_use');
             }
 
             if ($account->children()->where('is_active', true)->exists()) {

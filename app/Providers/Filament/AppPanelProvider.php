@@ -12,6 +12,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Reports\GeneralJournal;
 use App\Filament\Pages\Reports\GeneralLedger;
 use App\Filament\Pages\Reports\TrialBalance;
+use App\Filament\Pages\Tax\TaxSettings;
 use App\Filament\Pages\Tenancy\EditCompanyProfile;
 use App\Filament\Pages\Tenancy\RegisterCompany;
 use App\Filament\PanelStyling;
@@ -88,6 +89,7 @@ class AppPanelProvider extends PanelProvider
                 GeneralLedger::class,
                 GeneralJournal::class,
                 TrialBalance::class,
+                TaxSettings::class,
             ])
             ->widgets([
                 AccountWidget::class,

@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Concerns;
 
-use App\Domain\Accounting\Exceptions\AccountingException;
-use App\Domain\Tenancy\Exceptions\MemberManagementException;
-use App\Domain\Tenancy\Exceptions\PlanLimitExceeded;
-use Filament\Notifications\Notification;
+use App\Filament\Support\DomainAction;
 use Filament\Support\Exceptions\Halt;
-use InvalidArgumentException;
 
 /**
  * Mengubah pengecualian aturan bisnis menjadi notifikasi berbahasa Indonesia dan menghentikan aksi Filament.
@@ -26,16 +22,6 @@ trait HandlesDomainExceptions
      */
     protected function runDomainAction(callable $callback): mixed
     {
-        try {
-            return $callback();
-        } catch (AccountingException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
-            Notification::make()
-                ->danger()
-                ->title($exception->getMessage())
-                ->persistent()
-                ->send();
-
-            throw new Halt;
-        }
+        return DomainAction::run($callback);
     }
 }

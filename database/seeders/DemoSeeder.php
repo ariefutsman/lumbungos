@@ -8,8 +8,15 @@ use App\Domain\Accounting\Actions\CreateManualJournalAction;
 use App\Domain\Accounting\Actions\PostJournalAction;
 use App\Domain\Accounting\Actions\SaveOpeningBalancesAction;
 use App\Domain\Accounting\Models\Account;
+use App\Domain\CashBank\Actions\SaveCashBankAccountAction;
+use App\Domain\CashBank\Models\CashBankAccount;
+use App\Domain\Inventory\Actions\SaveProductAction;
+use App\Domain\Inventory\Actions\SaveProductCategoryAction;
+use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Purchasing\Actions\SaveSupplierAction;
+use App\Domain\Sales\Actions\SaveCustomerAction;
 use App\Domain\Tenancy\Actions\AddCompanyMemberAction;
 use App\Domain\Tenancy\Actions\CreateCompanyAction;
 use App\Domain\Tenancy\Enums\CompanyRole;
@@ -29,7 +36,8 @@ use Illuminate\Database\Seeder;
  * - kasir@lumbungos.test       → Kasir di "Toko Maju Jaya", hanya cabang Bandung
  * - akuntan@lumbungos.test     → Akuntan di "Toko Maju Jaya", semua cabang
  *
- * "Toko Maju Jaya" berisi saldo awal dan beberapa jurnal umum contoh (posted dan draft).
+ * "Toko Maju Jaya" berisi saldo awal, beberapa jurnal umum contoh (posted dan draft), serta master data
+ * contoh: pelanggan, supplier, kategori, produk dengan konversi satuan, dan rekening bank BCA.
  */
 class DemoSeeder extends Seeder
 {
@@ -81,7 +89,59 @@ class DemoSeeder extends Seeder
             ]);
 
             $this->seedJournals($owner, $bandung);
+            $this->seedMasterData($bandung);
         });
+    }
+
+    private function seedMasterData(Branch $bandung): void
+    {
+        $account = fn (string $code): int => (int) Account::query()->where('code', $code)->value('id');
+        $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
+
+        foreach ([
+            ['code' => 'UMUM', 'name' => 'Pelanggan Umum'],
+            ['code' => 'C-0001', 'name' => 'PT Sinar Jaya Abadi', 'npwp' => '01.234.567.8-901.000', 'phone' => '021-5550101', 'credit_limit' => '50000000', 'payment_term_days' => 30, 'is_pkp' => true],
+            ['code' => 'C-0002', 'name' => 'Warung Bu Tini', 'phone' => '0812-3456-7890', 'credit_limit' => '2000000', 'payment_term_days' => 7],
+        ] as $customer) {
+            app(SaveCustomerAction::class)->execute($customer);
+        }
+
+        foreach ([
+            ['code' => 'S-0001', 'name' => 'CV Tani Makmur', 'contact_person' => 'Ibu Sari', 'phone' => '022-7770202', 'payment_term_days' => 14, 'is_pkp' => true],
+            ['code' => 'S-0002', 'name' => 'UD Sumber Rejeki', 'contact_person' => 'Pak Budi', 'payment_term_days' => 0],
+        ] as $supplier) {
+            app(SaveSupplierAction::class)->execute($supplier);
+        }
+
+        $sembako = app(SaveProductCategoryAction::class)->execute(['name' => 'Sembako']);
+        $minuman = app(SaveProductCategoryAction::class)->execute(['name' => 'Minuman']);
+        $jasa = app(SaveProductCategoryAction::class)->execute(['name' => 'Jasa', 'sales_account_id' => $account('4-1000')]);
+
+        foreach ([
+            ['sku' => 'BRS-5KG', 'name' => 'Beras Premium 5 kg', 'category_id' => $sembako->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '78000', 'last_purchase_price' => '70000', 'min_stock' => '20', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '4']]],
+            ['sku' => 'MNY-1L', 'name' => 'Minyak Goreng 1 L', 'category_id' => $sembako->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '18500', 'last_purchase_price' => '16200', 'min_stock' => '48', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '12']]],
+            ['sku' => 'AIR-600', 'name' => 'Air Mineral 600 ml', 'category_id' => $minuman->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '4000', 'last_purchase_price' => '2900', 'min_stock' => '96', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '24']]],
+            ['sku' => 'JS-ANTAR', 'name' => 'Jasa Antar Barang', 'type' => 'service', 'category_id' => $jasa->id, 'base_unit_id' => $unit('JAM'), 'sale_price' => '50000', 'is_vat_applicable' => true],
+        ] as $product) {
+            app(SaveProductAction::class)->execute(['type' => 'stock', ...$product]);
+        }
+
+        app(SaveCashBankAccountAction::class)->execute([
+            'type' => 'bank',
+            'parent_id' => $account('1-1200'),
+            'code' => '1-1202',
+            'name' => 'Bank BCA Cabang Bandung',
+            'bank_name' => 'BCA',
+            'account_number' => '7310012345',
+            'account_holder' => 'Toko Maju Jaya',
+            'branch_id' => $bandung->id,
+        ]);
+
+        CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', '1-1201'))->sole()->update([
+            'bank_name' => 'Bank Mandiri',
+            'account_number' => '1230009876543',
+            'account_holder' => 'Toko Maju Jaya',
+        ]);
     }
 
     private function seedJournals(User $owner, Branch $bandung): void
