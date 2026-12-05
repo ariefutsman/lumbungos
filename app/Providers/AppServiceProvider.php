@@ -10,6 +10,9 @@ use App\Domain\Accounting\Models\Journal;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\Inventory\Models\Product;
 use App\Domain\Inventory\Models\ProductCategory;
+use App\Domain\Inventory\Models\StockAdjustment;
+use App\Domain\Inventory\Models\StockOpname;
+use App\Domain\Inventory\Models\StockTransfer;
 use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Purchasing\Models\Supplier;
@@ -38,6 +41,7 @@ use App\Policies\JournalPolicy;
 use App\Policies\PlanPolicy;
 use App\Policies\ProductCategoryPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\StockDocumentPolicy;
 use App\Policies\SubscriptionPolicy;
 use App\Policies\SupplierPolicy;
 use App\Policies\TaxRatePolicy;
@@ -79,6 +83,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Product::class, ProductPolicy::class);
         Gate::policy(CashBankAccount::class, CashBankAccountPolicy::class);
         Gate::policy(TaxRate::class, TaxRatePolicy::class);
+        Gate::policy(StockAdjustment::class, StockDocumentPolicy::class);
+        Gate::policy(StockTransfer::class, StockDocumentPolicy::class);
+        Gate::policy(StockOpname::class, StockDocumentPolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
 

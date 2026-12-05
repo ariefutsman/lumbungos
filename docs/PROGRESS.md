@@ -156,10 +156,52 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - PPh Final UMKM bulanan (PRD 9.3) → Fase 10; laporan pajak (PRD 9.4) → Fase 11.
 - Impor Excel master data (PRD 10.1) → Fase 9.
 
+## Fase 4 — Persediaan ✅ Selesai (6 Des 2026)
+
+### Selesai
+- **Database:**
+  - `stock_movements`: ledger mutasi berisi qty masuk/keluar, biaya per unit 6 desimal, nilai, saldo berjalan, biaya rata-rata, akun jurnal, dan pasangan transfer.
+  - `stock_balances`: saldo per produk-gudang, dikunci saat mutasi.
+  - `inventory_recalculations`: antrean hitung ulang biaya rata-rata.
+  - Dokumen: `stock_adjustments` (+ lines, termasuk saldo awal stok), `stock_transfers` (+ lines), `stock_opnames` (+ lines).
+  - CHECK constraint untuk status, arah, dan qty > 0; nomor unik per perusahaan; migration bisa di-rollback.
+- **Domain** (`app/Domain/Inventory`):
+  - `InventoryService` (`receive`/`issue`): kunci saldo, posisi stok per tanggal, tolak stok minus (termasuk transaksi mundur), antrekan hitung ulang.
+  - `AverageCost`: rumus rata-rata tertimbang bergerak tanpa float (D-043).
+  - `AverageCostRecalculator` + `RecalculateAverageCostJob`: hitung ulang berantai ke gudang tujuan transfer, plus jurnal koreksi per dokumen (D-046).
+  - `StockJournalBuilder`: jurnal persediaan digabung per akun & cabang.
+  - Baris jurnal kini bisa membawa cabang sendiri (D-047).
+  - Action: simpan/posting penyesuaian & saldo awal stok, transfer, opname, isi stok sistem opname, hapus draft, pengaturan persediaan.
+- **UI Filament (grup Persediaan):**
+  - Saldo Stok, Kartu Stok.
+  - Penyesuaian Stok, Transfer Stok, Stok Opname, Saldo Awal Stok (daftar, buat, ubah draft, lihat + Posting, hapus draft).
+  - Pengaturan Persediaan (izinkan stok minus).
+  - Satuan baris dipilih dari konversi produk.
+- **Policy:** `StockDocumentPolicy` untuk ketiga jenis dokumen, dengan aturan cabang dan aturan saldo awal stok (D-044, D-053).
+- **Data demo:** saldo awal stok gudang utama (beras, minyak, air mineral), transfer ke Gudang Bandung (jurnal antar cabang), penyesuaian minyak bocor, draft opname Bandung.
+- **Test:** 549 test lulus (1.612 asersi) di PostgreSQL, baik paralel maupun berurutan; Pint bersih.
+
+### Acceptance Criteria Fase 4
+| AC | Status | Bukti |
+|---|---|---|
+| Biaya rata-rata untuk urutan masuk-keluar-masuk | ✅ | `tests/Feature/Inventory/AverageCostTest.php` (10@1.000 → keluar 4 → masuk 6@1.500 → avg 1.250 → keluar 2, saldo nilai tiap langkah), tanpa sisa sen, konversi satuan; `tests/Unit/AverageCostTest.php` |
+| Stok tidak bisa minus | ✅ | tolak keluar melebihi stok; tolak keluar mundur yang membuat saldo sesudahnya minus; transfer melebihi stok; mode "izinkan stok minus" |
+| Transfer antar gudang menjaga total nilai | ✅ | `StockDocumentTest.php`: satu cabang (total nilai sama, tanpa jurnal), antar cabang (D Persediaan cabang tujuan / K Persediaan cabang asal), koreksi berantai ke gudang tujuan setelah transaksi mundur |
+| Test konkurensi: dua pengeluaran bersamaan tidak membuat stok minus | ✅ | `tests/Concurrency/ConcurrentIssueTest.php`: dua proses PHP terpisah, stok 5, masing-masing keluar 4 → satu berhasil, satu ditolak, sisa 1. Bila `lockForUpdate` dibuang, test ini gagal (D-051) |
+| Tambahan | ✅ | jurnal koreksi transaksi mundur, saldo awal stok ke Saldo Awal Ekuitas, opname (stok sistem dihitung ulang saat posting), periode tertutup, produk jasa/satuan salah ditolak, draft vs posted, akses cabang, matriks hak akses 36 kombinasi (`InventoryAccessTest.php`), alur UI (`InventoryUiTest.php`) |
+| `php artisan test` hijau & Pint bersih | ✅ | 549 lulus; Pint passed |
+
+### Belum / ditunda
+- Void dokumen persediaan (D-045) → Fase 8.
+- Ekspor Saldo Stok/Kartu Stok → Fase 11.
+- Pemeriksaan "sudah dipakai transaksi" sebelum menghapus produk/gudang yang punya mutasi stok → bersama Fase 5–7.
+- Mutasi dari penjualan (HPP) dan pembelian memakai `InventoryService` yang sama → Fase 5–6.
+
 ## Langkah berikutnya
-Fase 4 — Persediaan (PRD Bagian 14).
+Fase 5 — Penjualan (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.
 - PostgreSQL lokal: server EDB 17 di `127.0.0.1:5432`.
 - Setelah mengubah CSS tema: `npm run build` (atau `npm run dev`).
+- Hitung ulang biaya rata-rata berjalan di antrean. Di lokal pakai `QUEUE_CONNECTION=sync`, atau jalankan `php artisan queue:work`.

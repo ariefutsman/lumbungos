@@ -11,6 +11,8 @@ use Throwable;
 
 /**
  * Satu baris jurnal: tepat satu sisi (debit atau kredit) bernilai positif.
+ *
+ * `branchId` kosong = cabang header jurnal. Diisi hanya untuk jurnal lintas cabang (mis. transfer stok antar cabang, D-047).
  */
 final readonly class JournalLineData
 {
@@ -20,16 +22,17 @@ final readonly class JournalLineData
         public Money $credit,
         public ?string $memo = null,
         public ?Model $partner = null,
+        public ?int $branchId = null,
     ) {}
 
-    public static function debit(int $accountId, Money $amount, ?string $memo = null): self
+    public static function debit(int $accountId, Money $amount, ?string $memo = null, ?int $branchId = null): self
     {
-        return new self($accountId, $amount, Money::zero(), $memo);
+        return new self($accountId, $amount, Money::zero(), $memo, branchId: $branchId);
     }
 
-    public static function credit(int $accountId, Money $amount, ?string $memo = null): self
+    public static function credit(int $accountId, Money $amount, ?string $memo = null, ?int $branchId = null): self
     {
-        return new self($accountId, Money::zero(), $amount, $memo);
+        return new self($accountId, Money::zero(), $amount, $memo, branchId: $branchId);
     }
 
     /**
@@ -49,7 +52,7 @@ final readonly class JournalLineData
 
     public function swapped(): self
     {
-        return new self($this->accountId, $this->credit, $this->debit, $this->memo, $this->partner);
+        return new self($this->accountId, $this->credit, $this->debit, $this->memo, $this->partner, $this->branchId);
     }
 
     private static function amount(mixed $value): Money

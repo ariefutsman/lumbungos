@@ -10,8 +10,15 @@ use App\Domain\Accounting\Actions\SaveOpeningBalancesAction;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\CashBank\Actions\SaveCashBankAccountAction;
 use App\Domain\CashBank\Models\CashBankAccount;
+use App\Domain\Inventory\Actions\FillStockOpnameLinesAction;
+use App\Domain\Inventory\Actions\PostStockAdjustmentAction;
+use App\Domain\Inventory\Actions\PostStockTransferAction;
 use App\Domain\Inventory\Actions\SaveProductAction;
 use App\Domain\Inventory\Actions\SaveProductCategoryAction;
+use App\Domain\Inventory\Actions\SaveStockAdjustmentAction;
+use App\Domain\Inventory\Actions\SaveStockOpnameAction;
+use App\Domain\Inventory\Actions\SaveStockTransferAction;
+use App\Domain\Inventory\Models\Product;
 use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Period\Services\PeriodService;
@@ -37,7 +44,8 @@ use Illuminate\Database\Seeder;
  * - akuntan@lumbungos.test     → Akuntan di "Toko Maju Jaya", semua cabang
  *
  * "Toko Maju Jaya" berisi saldo awal, beberapa jurnal umum contoh (posted dan draft), serta master data
- * contoh: pelanggan, supplier, kategori, produk dengan konversi satuan, dan rekening bank BCA.
+ * contoh: pelanggan, supplier, kategori, produk dengan konversi satuan, dan rekening bank BCA, serta persediaan
+ * (saldo awal stok, transfer ke Bandung, penyesuaian, draft opname).
  */
 class DemoSeeder extends Seeder
 {
@@ -90,6 +98,7 @@ class DemoSeeder extends Seeder
 
             $this->seedJournals($owner, $bandung);
             $this->seedMasterData($bandung);
+            $this->seedInventory($owner);
         });
     }
 
@@ -141,6 +150,59 @@ class DemoSeeder extends Seeder
             'bank_name' => 'Bank Mandiri',
             'account_number' => '1230009876543',
             'account_holder' => 'Toko Maju Jaya',
+        ]);
+    }
+
+    /**
+     * Saldo awal stok di gudang utama, transfer ke Bandung, penyesuaian rusak, dan draft opname.
+     */
+    private function seedInventory(User $owner): void
+    {
+        $product = fn (string $sku): Product => Product::query()->where('sku', $sku)->firstOrFail();
+        $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
+        $warehouse = fn (string $code): int => (int) Warehouse::query()->where('code', $code)->value('id');
+        $today = app(PeriodService::class)->today();
+        $day = fn (int $day): string => min($today->startOfMonth()->addDays($day - 1), $today)->toDateString();
+        $main = (int) Warehouse::query()->orderBy('id')->value('id');
+
+        $opening = app(SaveStockAdjustmentAction::class)->execute($owner, [
+            'kind' => 'opening',
+            'date' => $today->startOfMonth()->toDateString(),
+            'warehouse_id' => $main,
+            'notes' => 'Saldo awal stok gudang utama',
+            'lines' => [
+                ['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('PCS'), 'quantity' => '120', 'unit_cost' => '70000'],
+                ['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '20', 'unit_cost' => '190000'],
+                ['product_id' => $product('AIR-600')->id, 'unit_id' => $unit('BOX'), 'quantity' => '15', 'unit_cost' => '69600'],
+            ],
+        ]);
+        app(PostStockAdjustmentAction::class)->execute($owner, $opening);
+
+        $transfer = app(SaveStockTransferAction::class)->execute($owner, [
+            'date' => $day(2),
+            'warehouse_id' => $main,
+            'to_warehouse_id' => $warehouse('BDG-01'),
+            'notes' => 'Kirim stok ke cabang Bandung',
+            'lines' => [
+                ['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('PCS'), 'quantity' => '30'],
+                ['product_id' => $product('AIR-600')->id, 'unit_id' => $unit('BOX'), 'quantity' => '5'],
+            ],
+        ]);
+        app(PostStockTransferAction::class)->execute($owner, $transfer);
+
+        $adjustment = app(SaveStockAdjustmentAction::class)->execute($owner, [
+            'date' => $day(3),
+            'warehouse_id' => $main,
+            'notes' => 'Kemasan bocor',
+            'lines' => [['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('PCS'), 'direction' => 'out', 'quantity' => '6', 'notes' => 'Bocor']],
+        ]);
+        app(PostStockAdjustmentAction::class)->execute($owner, $adjustment);
+
+        app(SaveStockOpnameAction::class)->execute($owner, [
+            'date' => $day(4),
+            'warehouse_id' => $warehouse('BDG-01'),
+            'notes' => 'Opname bulanan Bandung (draft)',
+            'lines' => app(FillStockOpnameLinesAction::class)->execute($owner, $warehouse('BDG-01'), $day(4)),
         ]);
     }
 

@@ -9,6 +9,9 @@ use App\Filament\Pages\Accounting\AccountMappings;
 use App\Filament\Pages\Accounting\OpeningBalances;
 use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\Inventory\InventorySettings;
+use App\Filament\Pages\Inventory\StockBalances;
+use App\Filament\Pages\Inventory\StockCard;
 use App\Filament\Pages\Reports\GeneralJournal;
 use App\Filament\Pages\Reports\GeneralLedger;
 use App\Filament\Pages\Reports\TrialBalance;
@@ -90,6 +93,9 @@ class AppPanelProvider extends PanelProvider
                 GeneralJournal::class,
                 TrialBalance::class,
                 TaxSettings::class,
+                StockBalances::class,
+                StockCard::class,
+                InventorySettings::class,
             ])
             ->widgets([
                 AccountWidget::class,

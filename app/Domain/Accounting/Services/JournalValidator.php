@@ -48,6 +48,7 @@ final class JournalValidator
         }
 
         $this->validateAccounts($lines, $origin, $forPosting);
+        $this->validateLineBranches($lines);
 
         if (! $forPosting) {
             return;
@@ -80,6 +81,20 @@ final class JournalValidator
         }
 
         return $branch;
+    }
+
+    /**
+     * Cabang per baris (bila diisi) harus milik perusahaan aktif.
+     *
+     * @param  list<JournalLineData>  $lines
+     */
+    private function validateLineBranches(array $lines): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map(fn (JournalLineData $line): ?int => $line->branchId, $lines))));
+
+        if ($ids !== [] && Branch::query()->whereKey($ids)->count() !== count($ids)) {
+            throw AccountingException::make('invalid_branch');
+        }
     }
 
     /**

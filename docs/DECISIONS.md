@@ -247,3 +247,75 @@ Format: tanggal · fase · keputusan · alasan.
 - Hapus pelanggan, supplier, produk, dan tarif pajak memakai soft delete. Pemeriksaan "sudah dipakai transaksi" ditambahkan di fase transaksi terkait.
 - Perusahaan yang dibuat sebelum Fase 3 dilengkapi dengan `php artisan lumbungos:sync-company-defaults` (idempoten).
 - `App\Filament\Support\DomainAction::run()` menampilkan pelanggaran aturan bisnis sebagai notifikasi, juga di aksi tabel dan modal.
+
+## Fase 4 — Persediaan (6 Des 2026)
+
+### D-043 · Presisi biaya rata-rata
+- Rata-rata tertimbang bergerak (PRD 7.6): `avg = (nilai lama + nilai masuk) / (qty lama + qty masuk)`.
+- Biaya rata-rata dan biaya per unit disimpan 6 desimal (`DECIMAL(20,6)`, HALF_UP); nilai rupiah 2 desimal; qty 4 desimal. Semua hitungan memakai brick/math, tanpa float.
+- Biaya barang keluar = `bulat(qty × avg, 2)`. Bila barang keluar menghabiskan stok, biaya = **seluruh sisa nilai**, sehingga tidak ada sisa sen (contoh 3 unit senilai Rp 1.000 → 333,33 + 333,33 + 333,34).
+- Nilai sisa stok positif tidak boleh menjadi negatif karena pembulatan (biaya dibatasi sisa nilai).
+- **Status:** disetujui pemilik proyek.
+
+### D-044 · Saldo awal stok
+- Saldo awal stok per gudang adalah dokumen penyesuaian berjenis `opening` (nomor ADJ), selalu barang masuk dengan biaya per satuan wajib.
+- Jurnal: (D) Persediaan, (K) Saldo Awal Ekuitas (`opening_balance_equity`, 3-9000).
+- Hak akses sama dengan saldo awal akun (D-032): dibuat/diposting Owner & Akuntan (`inventory.manage` + `journal.create`/`journal.post`), dilihat dengan `inventory.view` + `journal.view`. Admin tidak melihat menu ini.
+- **Status:** disetujui pemilik proyek.
+
+### D-045 · Status dokumen persediaan
+- Dokumen persediaan (penyesuaian, saldo awal, transfer, opname) berstatus `draft` → `posted`. Draft boleh diubah/dihapus; dokumen posted final.
+- Nomor dokumen diambil saat posting (bukan saat draft).
+- Void dokumen persediaan (jurnal pembalik + mutasi balik) dikerjakan di Fase 8 bersama void dokumen lain.
+- **Status:** disetujui pemilik proyek.
+
+### D-046 · Transaksi mundur (backdate) & hitung ulang
+- Mutasi dihitung terhadap posisi stok **pada tanggalnya** (ledger `stock_movements`, urut tanggal lalu id). Transaksi mundur hanya boleh di periode terbuka.
+- Bila ada mutasi bertanggal lebih baru, saldo qty & nilai langsung disesuaikan dan job `RecalculateAverageCostJob` diantrekan (setelah commit). Job menghitung ulang semua mutasi produk-gudang sejak tanggal itu.
+- Perubahan biaya barang keluar dibukukan sebagai **jurnal koreksi per dokumen asal**, bertanggal sama dengan mutasi yang berubah, dengan akun lawan dari dokumen asalnya (disimpan di mutasi). Nomor JV sendiri, `reference` = nomor dokumen asal.
+- Transfer masuk mengikuti biaya transfer keluarnya, sehingga gudang tujuan ikut dihitung ulang (berantai).
+- Antrean tercatat di `inventory_recalculations` (pending/running/done/failed). Bila gagal (mis. periode mutasi sesudahnya sudah ditutup), tidak ada yang berubah, status `failed`, dan kesalahan dicatat di log aktivitas.
+- **Status:** disetujui pemilik proyek.
+
+### D-047 · Jurnal persediaan & cabang per baris jurnal
+- Jurnal dokumen persediaan mendapat nomor JV sendiri; `reference` = nomor dokumen; `source` = dokumen; asal `document`.
+- Penyesuaian & opname: Persediaan vs **Selisih Persediaan** (`inventory_adjustment`, 5-2000). Akun persediaan: override produk → kategori → default `inventory` (D-035).
+- Transfer satu cabang: **tanpa jurnal** (nilai pindah antar gudang dalam satu akun dan satu cabang).
+- Transfer antar cabang: (D) Persediaan cabang tujuan, (K) Persediaan cabang asal. Untuk itu baris jurnal kini bisa membawa `branch_id` sendiri (`JournalLineData::$branchId`); bila kosong tetap memakai cabang header.
+- Baris jurnal digabung per akun dan cabang.
+- **Status:** disetujui pemilik proyek.
+
+### D-048 · Biaya masuk & stok minus
+- Penyesuaian masuk tanpa biaya memakai biaya rata-rata per tanggal dokumen; bila produk belum punya biaya rata-rata, biaya wajib diisi. Biaya diisi per satuan yang dipilih di baris.
+- Stok minus **ditolak** secara bawaan, termasuk bila transaksi mundur membuat saldo sesudahnya minus.
+- Pengaturan "Izinkan stok minus" (Owner & Admin, `company.update`): barang keluar memakai biaya rata-rata terakhir. Barang masuk saat stok masih minus memakai rumus PRD yang sama, `(nilai + nilai masuk) / (qty + qty masuk)`, bila qty baru > 0; bila qty baru masih ≤ 0, rata-rata = biaya per unit barang masuk.
+  - Catatan: ini sedikit berbeda dari kalimat rencana awal ("rata-rata diambil dari biaya masuk saat stok kembali positif"). Rumus PRD dipilih agar nilai persediaan tetap sama dengan jumlah mutasi. Contoh: stok −3 (nilai −3.000), masuk 5 @1.200 → qty 2, nilai 3.000, rata-rata 1.500.
+- **Status:** disetujui pemilik proyek, termasuk rumus PRD untuk barang masuk saat stok minus.
+
+### D-049 · Stok opname
+- Tombol "Isi stok sistem" mengisi baris dengan semua produk stok aktif yang pernah bermutasi di gudang itu (sampai tanggal opname), stok fisik awal = stok sistem.
+- Saat posting, stok sistem **dihitung ulang** per tanggal opname (termasuk mutasi di tanggal yang sama). Selisih = fisik − sistem: lebih → barang masuk, kurang → barang keluar, dengan biaya rata-rata.
+- Biaya per satuan bisa diisi manual; wajib bila produk belum punya biaya rata-rata dan selisihnya lebih.
+- **Status:** disetujui pemilik proyek.
+
+### D-050 · Satuan di dokumen persediaan
+- Satuan baris penyesuaian/transfer dipilih dari konversi produk; disimpan qty, rasio, dan qty satuan dasar. Mutasi selalu dalam satuan dasar.
+- Opname memakai satuan dasar saja.
+- Hanya produk bertipe `stock` dan aktif yang bisa dipakai.
+- **Status:** disetujui pemilik proyek.
+
+### D-051 · Konkurensi
+- Setiap mutasi mengunci baris `stock_balances` produk-gudang (`lockForUpdate`, baris dibuat dulu dengan `INSERT … ON CONFLICT DO NOTHING`). Dokumen berbaris banyak mengunci semua saldo terlebih dulu, urut produk lalu gudang, untuk mencegah deadlock.
+- Test konkurensi (`tests/Concurrency`) menjalankan dua proses PHP terpisah yang mengeluarkan barang bersamaan; tanpa kunci test ini gagal (sudah dibuktikan).
+- Test ini memakai `DatabaseTruncation` (data harus benar-benar di-commit) dan menjalankan `migrate:fresh --seed` sesudahnya agar test lain tetap bersih. `phpunit.xml` kini memakai `memory_limit` 512M karena suite berurutan melewati 128M.
+- **Status:** keputusan teknis.
+
+### D-052 · Saldo Stok & Kartu Stok
+- Halaman Saldo Stok (qty, biaya rata-rata, nilai, filter gudang & di bawah minimum) dan Kartu Stok (saldo awal, mutasi, saldo berjalan, saldo akhir; nomor menuju dokumen) dibuat sekarang secara sederhana. Ekspor Excel/PDF di Fase 11.
+- **Status:** disetujui pemilik proyek.
+
+### D-053 · Hak akses persediaan
+- `inventory.view` / `inventory.manage`: Owner, Admin, Akuntan. Kasir tidak punya akses.
+- Gudang dibatasi cabang yang boleh diakses user. Transfer terlihat bila user punya akses ke cabang asal **atau** tujuan, tetapi hanya bisa dibuat/diubah/diposting bila punya akses ke **keduanya**. Gudang asal dan tujuan harus berbeda.
+- Pengaturan Persediaan: `company.update` (Owner & Admin).
+- **Status:** disetujui pemilik proyek.

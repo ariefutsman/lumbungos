@@ -129,7 +129,7 @@ final class JournalService
             $this->ensureDescription($locked->description);
 
             $lines = $locked->lines()->get()
-                ->map(fn (JournalLine $line): JournalLineData => new JournalLineData($line->account_id, $line->debit, $line->credit, $line->memo))
+                ->map(fn (JournalLine $line): JournalLineData => new JournalLineData($line->account_id, $line->debit, $line->credit, $line->memo, branchId: $line->branch_id))
                 ->values()
                 ->all();
 
@@ -189,7 +189,7 @@ final class JournalService
             $this->periods->openPeriodFor($original->date);
 
             $lines = $original->lines()->get()
-                ->map(fn (JournalLine $line): JournalLineData => (new JournalLineData($line->account_id, $line->debit, $line->credit, $line->memo))->swapped())
+                ->map(fn (JournalLine $line): JournalLineData => (new JournalLineData($line->account_id, $line->debit, $line->credit, $line->memo, branchId: $line->branch_id))->swapped())
                 ->values()
                 ->all();
 
@@ -229,7 +229,7 @@ final class JournalService
             $model = new JournalLine([
                 'journal_id' => $journal->getKey(),
                 'account_id' => $line->accountId,
-                'branch_id' => $journal->branch_id,
+                'branch_id' => $line->branchId ?? $journal->branch_id,
                 'date' => $journal->date,
                 'line_no' => $index + 1,
                 'debit' => $line->debit,

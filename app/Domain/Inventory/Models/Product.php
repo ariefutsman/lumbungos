@@ -103,6 +103,22 @@ class Product extends Model
         return $this->hasMany(ProductUnit::class);
     }
 
+    /**
+     * @return HasMany<StockMovement, $this>
+     */
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /**
+     * @return HasMany<StockBalance, $this>
+     */
+    public function stockBalances(): HasMany
+    {
+        return $this->hasMany(StockBalance::class);
+    }
+
     public function label(): string
     {
         return "{$this->sku} · {$this->name}";

@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Inventory\Enums;
+
+/**
+ * Jenis mutasi di ledger stok (PRD 7.6). Jenis penjualan/pembelian/retur ditambahkan di fase terkait.
+ */
+enum StockMovementType: string
+{
+    case Opening = 'opening';
+    case Adjustment = 'adjustment';
+    case Opname = 'opname';
+    case TransferIn = 'transfer_in';
+    case TransferOut = 'transfer_out';
+
+    public function label(): string
+    {
+        return __('inventory.movement_type.'.$this->value);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        return collect(self::cases())->mapWithKeys(fn (self $case): array => [$case->value => $case->label()])->all();
+    }
+}

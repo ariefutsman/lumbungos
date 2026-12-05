@@ -22,9 +22,12 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\ReferenceDataSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Concerns\InteractsWithInventory;
 
 abstract class TestCase extends BaseTestCase
 {
+    use InteractsWithInventory;
+
     /**
      * Peran, permission, dan paket tersedia di setiap test yang memakai RefreshDatabase.
      */
