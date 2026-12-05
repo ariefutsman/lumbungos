@@ -440,3 +440,178 @@
     font-weight: 500;
     line-height: 1.5;
 }
+
+/* ---------- Form halaman kustom ---------- */
+.lumbung-form-page {
+    display: grid;
+    gap: 24px;
+}
+
+.lumbung-form-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.lumbung-note {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid #f0dcae;
+    border-radius: 12px;
+    background-color: #fbf1dc;
+    color: #7a4c08;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ---------- Total baris jurnal ---------- */
+.lumbung-journal-totals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px 32px;
+    padding-top: 8px;
+    font-size: 14px;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-journal-totals > div {
+    display: grid;
+    gap: 2px;
+    text-align: right;
+}
+
+.lumbung-journal-totals strong {
+    font-size: 16px;
+    color: var(--lumbung-text);
+}
+
+.lumbung-journal-totals-ok strong {
+    color: #1f7a4d;
+}
+
+.lumbung-journal-totals-off strong {
+    color: #a33a12;
+}
+
+input.lumbung-money {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* ---------- Laporan ---------- */
+.lumbung-report-filters .fi-sc {
+    align-items: end;
+}
+
+.lumbung-report-card {
+    overflow: hidden;
+    border: 1px solid var(--lumbung-border);
+    border-radius: 16px;
+    background-color: var(--lumbung-surface);
+}
+
+.lumbung-report-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 24px 12px;
+}
+
+.lumbung-report-header h2 {
+    margin: 0;
+    font-family: var(--lumbung-heading-font);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--lumbung-text);
+}
+
+.lumbung-report-header p {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-report-wrap {
+    overflow-x: auto;
+}
+
+.lumbung-report {
+    width: 100%;
+    min-width: 560px;
+    border-collapse: collapse;
+    font-size: 14px;
+    color: #3f4a48;
+}
+
+.lumbung-report th,
+.lumbung-report td {
+    padding: 10px 24px;
+    border-bottom: 1px solid #eef2f0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.lumbung-report thead th {
+    background-color: var(--lumbung-bg);
+    font-weight: 600;
+    color: var(--lumbung-text);
+    white-space: nowrap;
+}
+
+.lumbung-report tfoot th {
+    border-top: 1px solid var(--lumbung-border);
+    font-weight: 700;
+    color: var(--lumbung-text);
+}
+
+.lumbung-report td:first-child,
+.lumbung-report th:first-child {
+    white-space: nowrap;
+}
+
+.lumbung-report .lumbung-money {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.lumbung-report-group td {
+    font-weight: 600;
+    color: var(--lumbung-text);
+}
+
+.lumbung-report-indent {
+    padding-left: 48px !important;
+}
+
+.lumbung-report-muted {
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-report-empty {
+    padding: 32px 24px;
+    text-align: center !important;
+    color: var(--lumbung-text-muted);
+}
+
+.lumbung-report-link {
+    font-weight: 600;
+    color: var(--lumbung-primary);
+    text-decoration: none;
+}
+
+.lumbung-report-link:hover {
+    text-decoration: underline;
+}
+
+.lumbung-report-pagination {
+    padding: 12px 24px;
+}
+
+.lumbung-inline-badge {
+    display: inline-flex;
+    margin-left: 8px;
+    vertical-align: middle;
+}

@@ -72,8 +72,51 @@ Tampilan dicek dengan Chrome headless (1440 px; halaman masuk juga 390 px): hala
 - Undangan pengguna lewat email dan payment gateway: belum diatur PRD, tidak dikerjakan (D-025, D-017).
 - Log aktivitas untuk perubahan cabang/gudang/pengguna (`spatie/laravel-activitylog`) belum dipasang ke model; direncanakan bersama audit trail jurnal.
 
+## Fase 2 — Inti Akuntansi ✅ Selesai (6 Des 2026)
+
+### Selesai
+- **Database:** `accounts` (pohon header/detail, soft delete), `account_mappings`, `fiscal_years`, `periods`, `document_number_formats`, `document_sequences`, `journals`, `journal_lines`. Uang `DECIMAL(20,2)`, CHECK constraint, index laporan `(company_id, account_id, date)` & `(company_id, branch_id, date)`, serta trigger PostgreSQL yang menolak jurnal tidak seimbang dan perubahan jurnal posted (D-033).
+- **Onboarding** (`CompanySetupService`): langkah 2 salin COA PRD 6.2, langkah 4 akun default PRD 6.3, langkah 5 tahun buku + 12 periode, langkah 6 format penomoran 15 jenis dokumen.
+- **Domain** (`app/Domain/Accounting`, `app/Domain/Period`):
+  - `JournalService`: `createDraft`, `updateDraft`, `deleteDraft`, `post`, `record`, `reverse` (validasi seimbang, akun detail aktif, periode terbuka, mode baca-saja, `DB::transaction` + `lockForUpdate`).
+  - `DocumentNumberService` + `DocumentNumberFormatter`, `PeriodService`, `AccountMappingService`, `LedgerService` (neraca saldo, buku besar dengan saldo berjalan, jurnal umum).
+  - Action: jurnal manual (buat/ubah/hapus draft/posting/void), saldo awal, simpan/hapus akun, akun default, format penomoran, tahun buku, bulan awal tahun buku.
+- **UI Filament:**
+  - Jurnal & Buku Besar: Jurnal Umum (daftar, form baris debit/kredit dengan total langsung, lihat, Posting, Void dengan alasan), Bagan Akun (pohon), Akun Default, Saldo Awal, Buku Besar.
+  - Laporan: Jurnal Umum, Neraca Saldo (filter tanggal & cabang).
+  - Pengaturan: Tahun Buku & Periode, Penomoran Dokumen.
+- **Policy:** Account, Journal (termasuk `post`/`void`), FiscalYear, DocumentNumberFormat; `post`/`void` ikut diblokir dalam mode baca-saja.
+- **Data demo:** Toko Maju Jaya berisi saldo awal, 4 jurnal posted (PST & BDG), 1 draft; user baru `akuntan@lumbungos.test`.
+- **Test:** 332 test lulus (986 asersi) di PostgreSQL; Pint bersih. Migration Fase 2 bisa di-rollback.
+
+### Akun demo (`php artisan migrate:fresh --seed`, kata sandi `password`)
+| Email | Peran |
+|---|---|
+| `superadmin@lumbungos.test` | Super Admin, panel `/platform` |
+| `admin@lumbungos.test` | Owner "Toko Maju Jaya" dan "CV Sentosa Abadi" |
+| `akuntan@lumbungos.test` | Akuntan "Toko Maju Jaya", semua cabang |
+| `kasir@lumbungos.test` | Kasir "Toko Maju Jaya", hanya cabang BDG |
+
+### Acceptance Criteria Fase 2
+| AC | Status | Bukti |
+|---|---|---|
+| Jurnal tidak seimbang ditolak | ✅ | `tests/Feature/Accounting/JournalPostingTest.php` (service, termasuk selisih 1 sen); `DatabaseGuardTest.php` (ditolak juga oleh trigger database saat commit); `AccountingUiTest.php` (notifikasi di UI, jurnal tetap draft) |
+| Jurnal di periode tertutup ditolak | ✅ | `JournalPostingTest.php` → describe "periode" (posting dan void di periode tertutup ditolak, tanggal tanpa periode ditolak) |
+| Jurnal posted tidak bisa diedit | ✅ | `JournalPostingTest.php` → describe "jurnal posted" (service, model, baris, hapus); `DatabaseGuardTest.php` (query mentah); `AccountingAccessTest.php` (halaman ubah → 403) |
+| Neraca saldo selalu seimbang | ✅ | `LedgerReportTest.php` (40 jurnal acak di 2 cabang + 5 void, diperiksa di beberapa tanggal, gabungan & per cabang, saldo gabungan = jumlah per cabang) |
+| `php artisan test` hijau & Pint bersih | ✅ | 332 lulus; Pint passed |
+
+Tampilan dicek dengan Chrome headless (1440 px; Neraca Saldo juga 390 px): Jurnal Umum, form jurnal, detail jurnal, Bagan Akun, Akun Default, Saldo Awal, Tahun Buku, laporan Jurnal Umum & Neraca Saldo. Angka uang rata kanan dengan angka tabular, badge Draft/Posted/Void sesuai DESIGN 7.
+
+### Belum / ditunda
+- **Asumsi D-028 (akun kontra & saldo normal) perlu diverifikasi akuntan** sebelum produksi.
+- Langkah onboarding 3 (pengaturan pajak default) → Fase 3.
+- Tutup/buka periode & tahun, `period_balances` → Fase 10.
+- Ekspor PDF/Excel laporan → Fase 11. Audit log lengkap → Fase 8.
+- Jurnal berulang (opsional v1.1) belum dikerjakan.
+
 ## Langkah berikutnya
-Fase 2 — Inti Akuntansi & Jurnal (PRD Bagian 14).
+Fase 3 — Master Data & Pajak (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

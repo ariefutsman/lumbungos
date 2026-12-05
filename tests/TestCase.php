@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Domain\Accounting\DTOs\JournalEntry;
+use App\Domain\Accounting\DTOs\JournalLineData;
+use App\Domain\Accounting\Enums\JournalOrigin;
+use App\Domain\Accounting\Models\Account;
+use App\Domain\Accounting\Models\Journal;
+use App\Domain\Accounting\Services\JournalService;
 use App\Domain\Tenancy\Actions\AddCompanyMemberAction;
 use App\Domain\Tenancy\Actions\CreateCompanyAction;
 use App\Domain\Tenancy\Enums\CompanyRole;
+use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Models\User;
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Seeders\ReferenceDataSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -77,5 +86,53 @@ abstract class TestCase extends BaseTestCase
         Filament::setTenant($company);
 
         return $this;
+    }
+
+    /**
+     * Jadikan perusahaan konteks aktif untuk test service/model (tanpa HTTP).
+     */
+    protected function inCompany(Company $company): static
+    {
+        app(CurrentCompany::class)->set($company);
+
+        return $this;
+    }
+
+    protected function accountId(string $code): int
+    {
+        return (int) Account::query()->where('code', $code)->valueOrFail('id');
+    }
+
+    protected function branchId(string $code = 'PST'): int
+    {
+        return (int) Branch::query()->where('code', $code)->valueOrFail('id');
+    }
+
+    /**
+     * @param  list<array{0: string, 1: string, 2: string}>  $lines  [kode akun, debit, kredit]
+     */
+    protected function journalEntry(string $date, array $lines, ?int $branchId = null, JournalOrigin $origin = JournalOrigin::Manual, string $description = 'Jurnal uji'): JournalEntry
+    {
+        return new JournalEntry(
+            date: CarbonImmutable::parse($date),
+            branchId: $branchId ?? $this->branchId(),
+            description: $description,
+            origin: $origin,
+            lines: array_map(fn (array $line): JournalLineData => new JournalLineData(
+                $this->accountId($line[0]),
+                Money::of($line[1]),
+                Money::of($line[2]),
+            ), $lines),
+        );
+    }
+
+    /**
+     * Buat dan posting jurnal di perusahaan aktif.
+     *
+     * @param  list<array{0: string, 1: string, 2: string}>  $lines
+     */
+    protected function postJournal(string $date, array $lines, ?int $branchId = null): Journal
+    {
+        return app(JournalService::class)->record($this->journalEntry($date, $lines, $branchId));
     }
 }

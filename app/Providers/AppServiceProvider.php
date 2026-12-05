@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Domain\Accounting\Models\Account;
+use App\Domain\Accounting\Models\DocumentNumberFormat;
+use App\Domain\Accounting\Models\Journal;
+use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Company;
 use App\Domain\Tenancy\Models\CompanyMember;
@@ -15,9 +19,13 @@ use App\Domain\Tenancy\Services\BranchAccess;
 use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Filament\Http\Responses\LoginResponse;
 use App\Models\User;
+use App\Policies\AccountPolicy;
 use App\Policies\BranchPolicy;
 use App\Policies\CompanyMemberPolicy;
 use App\Policies\CompanyPolicy;
+use App\Policies\DocumentNumberFormatPolicy;
+use App\Policies\FiscalYearPolicy;
+use App\Policies\JournalPolicy;
 use App\Policies\PlanPolicy;
 use App\Policies\SubscriptionPolicy;
 use App\Policies\WarehousePolicy;
@@ -46,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(CompanyMember::class, CompanyMemberPolicy::class);
         Gate::policy(Plan::class, PlanPolicy::class);
         Gate::policy(Subscription::class, SubscriptionPolicy::class);
+        Gate::policy(Account::class, AccountPolicy::class);
+        Gate::policy(Journal::class, JournalPolicy::class);
+        Gate::policy(FiscalYear::class, FiscalYearPolicy::class);
+        Gate::policy(DocumentNumberFormat::class, DocumentNumberFormatPolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
 

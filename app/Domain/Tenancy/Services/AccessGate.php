@@ -25,6 +25,7 @@ final class AccessGate
         'forceDelete', 'forceDeleteAny', 'replicate', 'reorder',
         'attach', 'attachAny', 'detach', 'detachAny',
         'associate', 'associateAny', 'dissociate', 'dissociateAny',
+        'post', 'void',
     ];
 
     public function __construct(private readonly CurrentCompany $currentCompany) {}

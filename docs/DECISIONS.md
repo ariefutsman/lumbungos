@@ -119,3 +119,70 @@ Format: tanggal · fase · keputusan · alasan.
 - Input uang di form (`MoneyInput`) berupa teks yang divalidasi regex, bukan `numeric()`, agar nilai tidak pernah melewati `float`.
 - Kode cabang/gudang disimpan huruf kapital dan unik per perusahaan tanpa membedakan huruf besar/kecil (partial unique index `WHERE deleted_at IS NULL` + rule `UniqueCompanyCode`).
 - Migration tabel permission dari vendor spatie dibiarkan memakai `unsignedBigInteger`; grammar PostgreSQL mengabaikannya (sama seperti D-011).
+
+## Fase 2 — Inti Akuntansi (6 Des 2026)
+
+### D-027 · Void dengan jurnal pembalik
+- Void jurnal posted membuat **jurnal pembalik** (baris debit/kredit ditukar) bertanggal sama dengan jurnal asli, bernomor JV baru, berstatus `posted`. Jurnal asli menjadi `void` dengan alasan, waktu, dan pelaku tercatat.
+- Laporan menghitung jurnal `posted` **dan** `void`. Keduanya saling meniadakan, dan jejaknya tetap terlihat di buku besar.
+- Void ditolak bila periode jurnal asli sudah ditutup (default PRD 8). Jurnal pembalik tidak bisa di-void. Jurnal dari dokumen sumber di-void lewat dokumennya (Fase 8).
+- Jurnal pembalik tetap boleh memakai akun atau cabang yang sudah dinonaktifkan, agar void selalu bisa dilakukan.
+- **Status:** disetujui pemilik proyek.
+
+### D-028 · Akun kontra dan saldo normal (ASUMSI, wajib diverifikasi akuntan)
+- Pemilik proyek belum menetapkan aturan akuntansi, jadi dipakai konvensi umum (opsi paling aman):
+  - 1-2900 Akumulasi Penyusutan: tipe aset, saldo normal **kredit**.
+  - 4-1100 Retur Penjualan & 4-1200 Diskon Penjualan: tipe pendapatan, saldo normal **debit**.
+  - 3-2000 Prive: tipe ekuitas, saldo normal **debit**.
+  - Grup 7: 7-1000 `other_income`, 7-2000 `other_expense`, berbagi header "7" (pengecualian aturan tipe induk = tipe anak, `AccountType::canBeChildOf`).
+  - `is_cash_bank`: 1-1101, 1-1102, 1-1201.
+- Saldo disimpan dan dihitung selalu sebagai **debit − kredit**. Saldo normal hanya menentukan tanda tampilan di Buku Besar, jadi mengubahnya tidak mengubah angka jurnal.
+- Saldo normal tersimpan di tabel `accounts` dan bisa diubah Owner/Akuntan di Bagan Akun.
+- Akun sistem (tidak bisa dihapus, tipe/jenis/status aktif dikunci): header teratas (1–7), akun yang dipakai akun default (PRD 6.3), dan 3-4000 Laba Tahun Berjalan.
+
+### D-029 · Tahun buku & periode
+- Onboarding membuat tahun buku yang memuat hari ini (zona waktu perusahaan) beserta 12 periode bulanan.
+- Tahun berikutnya/sebelumnya dibuat lewat tombol di Pengaturan → Tahun Buku & Periode (Owner/Akuntan). Posting ke tanggal tanpa periode ditolak dengan pesan yang menunjuk menu tersebut.
+- Bulan awal tahun buku disimpan di `company_settings` (`accounting.fiscal_year_start_month`, bawaan Januari). Bisa diubah hanya selama belum ada jurnal apa pun (termasuk draft); tahun buku dibuat ulang.
+- Tutup/buka periode lewat UI dikerjakan di Fase 10. Kolom `closed_at`/`closed_by` sudah disiapkan.
+- **Status:** disetujui pemilik proyek.
+
+### D-030 · Penomoran dokumen
+- Format disimpan per jenis dokumen di `document_number_formats`, bawaan `{TIPE}/{BRANCH}/{YYYY}/{MM}/{SEQ:5}`. Token: `{BRANCH}`, `{YYYY}`, `{YY}`, `{MM}`, `{SEQ:n}`.
+- Cakupan urutan mengikuti format: ada `{MM}` → reset bulanan; ada `{YYYY}`/`{YY}` tanpa `{MM}` → reset tahunan; ada `{BRANCH}` → urutan terpisah per cabang. Tahun/bulan diambil dari **tanggal dokumen**, bukan tanggal posting.
+- Nomor diambil di dalam transaksi posting dengan `lockForUpdate()` pada baris `document_sequences` (dibuat dengan `ON CONFLICT DO NOTHING`).
+- Draft belum bernomor; nomor diberikan saat posting agar nomor posted tidak bolong.
+- Mengubah format tidak mengubah nomor lama. Bila format baru menghasilkan nomor yang sudah ada, posting gagal oleh unique index `(company_id, number)`; peringatannya ditampilkan di halaman Penomoran.
+- Pengaturan penomoran termasuk "pengaturan perusahaan" (PRD 5): Owner & Admin.
+- **Status:** disetujui pemilik proyek (draft tanpa nomor).
+
+### D-031 · Cabang pada jurnal manual
+- Satu jurnal manual memakai satu cabang; semua baris mengikuti cabang header (`journal_lines.branch_id` tetap disimpan untuk laporan per cabang).
+- User hanya bisa membuat, melihat, memposting, dan mem-void jurnal di cabang yang boleh diaksesnya.
+- **Status:** disetujui pemilik proyek.
+
+### D-032 · Saldo awal (PRD 7.8 bagian 1)
+- Halaman Saldo Awal: tanggal, cabang, dan saldo akun neraca detail (aset, liabilitas, ekuitas). Selisih debit − kredit otomatis ke akun default `opening_balance_equity`.
+- Satu jurnal saldo awal per cabang. Menyimpan ulang membalik jurnal lama (D-027) lalu membuat jurnal baru; semua saldo nol berarti saldo awal dikosongkan.
+- Saldo awal piutang, utang, dan stok menyusul di fase terkait.
+- **Status:** disetujui pemilik proyek.
+
+### D-033 · Pengaman jurnal di database (PRD 2.3–2.4)
+- Selain validasi di `JournalService`, PostgreSQL menegakkan:
+  - CHECK baris: debit/kredit ≥ 0, tidak keduanya > 0, dan salah satunya > 0.
+  - CHECK jurnal: status `posted`/`void` wajib punya nomor, periode, dan waktu posting; status `void` wajib punya alasan.
+  - Constraint trigger `DEFERRABLE INITIALLY DEFERRED`: jurnal `posted`/`void` wajib seimbang dan minimal 2 baris saat commit.
+  - Trigger: jurnal `posted`/`void` tidak boleh dihapus atau diubah, kecuali perubahan `posted → void` yang hanya mengisi kolom void.
+  - Trigger: baris jurnal hanya boleh ditambah/diubah/dihapus selama jurnalnya `draft`.
+- Akibatnya jurnal selalu dibuat sebagai draft lalu diposting (dalam satu transaksi untuk jurnal otomatis, lihat `JournalService::record()`).
+- Draft jurnal manual boleh dihapus; jurnal posted hanya bisa di-void.
+- Fungsi trigger memakai `CREATE OR REPLACE FUNCTION` karena `migrate:fresh` tidak menghapus fungsi.
+
+### D-034 · Lain-lain Fase 2
+- Template COA disimpan di `database/data/coa-template.php` dan **disalin** ke tabel `accounts` tiap perusahaan; setelah itu sepenuhnya data perusahaan.
+- Akun default memeriksa tipe akun (`AccountMappingKey::allowedTypes`), mis. PPN Keluaran harus liabilitas. Akun yang dipakai akun default tidak bisa dinonaktifkan atau dihapus.
+- Akun dihapus dengan soft delete, hanya bila bukan akun sistem, belum punya transaksi, tidak punya sub-akun, dan tidak dipakai akun default.
+- Kode akun diurutkan per byte (`COLLATE "C"`) agar kode bertingkat (1, 1-1, 1-1100, 1-1101) tampil sebagai pohon.
+- Hak akses: Bagan Akun, Akun Default → `coa.manage`; Jurnal Umum → `journal.*`; Saldo Awal → `journal.create` + `journal.post`; Buku Besar, laporan Jurnal Umum, Neraca Saldo → `report.financial_view` (Admin lihat saja); Tahun Buku → `period.close_month`; Penomoran → `company.update`.
+- Ekspor PDF/Excel laporan dikerjakan di Fase 11; audit log lengkap (activitylog) di Fase 8. Di Fase 2 tercatat `posted_by/at`, `voided_by/at`, dan alasan void.
+- Akun demo baru: `akuntan@lumbungos.test` (Akuntan, Toko Maju Jaya).

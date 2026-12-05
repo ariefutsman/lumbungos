@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Domain\Tenancy\Models\Company;
+use App\Filament\Pages\Accounting\AccountMappings;
+use App\Filament\Pages\Accounting\OpeningBalances;
 use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\Reports\GeneralJournal;
+use App\Filament\Pages\Reports\GeneralLedger;
+use App\Filament\Pages\Reports\TrialBalance;
 use App\Filament\Pages\Tenancy\EditCompanyProfile;
 use App\Filament\Pages\Tenancy\RegisterCompany;
 use App\Filament\PanelStyling;
@@ -78,6 +83,11 @@ class AppPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->pages([
                 Dashboard::class,
+                AccountMappings::class,
+                OpeningBalances::class,
+                GeneralLedger::class,
+                GeneralJournal::class,
+                TrialBalance::class,
             ])
             ->widgets([
                 AccountWidget::class,

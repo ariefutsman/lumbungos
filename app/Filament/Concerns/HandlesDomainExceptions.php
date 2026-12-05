@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Concerns;
 
+use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Tenancy\Exceptions\MemberManagementException;
 use App\Domain\Tenancy\Exceptions\PlanLimitExceeded;
 use Filament\Notifications\Notification;
@@ -27,7 +28,7 @@ trait HandlesDomainExceptions
     {
         try {
             return $callback();
-        } catch (PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
+        } catch (AccountingException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()
                 ->title($exception->getMessage())
