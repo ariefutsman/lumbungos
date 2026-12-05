@@ -1,0 +1,158 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap');
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/components/**/*';
+
+/*
+ * Tema LumbungOS — lihat docs/DESIGN-LumbungOS.md Bagian 2 & 4.2.
+ * Aturan di bawah sengaja tidak memakai @layer agar menimpa gaya bawaan Filament (yang ber-layer).
+ */
+
+:root {
+    --lumbung-primary: #0f3d3e;
+    --lumbung-primary-hover: #0a2a2b;
+    --lumbung-accent: #e0a526;
+    --lumbung-bg: #f5f7f6;
+    --lumbung-surface: #ffffff;
+    --lumbung-border: #dde3e1;
+    --lumbung-border-input: #c9d2cf;
+    --lumbung-text: #0f3d3e;
+    --lumbung-text-muted: #5b6664;
+    --lumbung-on-primary-muted: #d6e2df;
+    --lumbung-on-primary-subtle: #a9bdb8;
+    --lumbung-heading-font: 'Space Grotesk', system-ui, sans-serif;
+}
+
+/* Latar halaman: Putih Beras */
+.fi-body {
+    background-color: var(--lumbung-bg);
+}
+
+/* ---------- Sidebar hijau ---------- */
+.fi-sidebar,
+.fi-body .fi-sidebar,
+.fi-sidebar-header,
+:not(.fi-body-has-topbar) .fi-sidebar-header {
+    background-color: var(--lumbung-primary);
+}
+
+.fi-sidebar-header-controls::after,
+.fi-sidebar-footer {
+    border-color: rgb(245 247 246 / 0.12);
+}
+
+.fi-sidebar .fi-icon-btn,
+.fi-sidebar .fi-icon-btn .fi-icon,
+.fi-sidebar-header .fi-icon {
+    color: var(--lumbung-on-primary-muted);
+}
+
+.fi-sidebar-group-label,
+.fi-sidebar-group-btn .fi-icon {
+    color: var(--lumbung-on-primary-subtle);
+}
+
+.fi-sidebar-item-btn {
+    min-height: 44px;
+    border-radius: 10px;
+}
+
+.fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar-item-label {
+    color: var(--lumbung-on-primary-muted);
+}
+
+.fi-sidebar-item-grouped-border-part,
+.fi-sidebar-item-grouped-border-part-not-first,
+.fi-sidebar-item-grouped-border-part-not-last {
+    background-color: var(--lumbung-on-primary-subtle);
+}
+
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover,
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible,
+.fi-sidebar-group-dropdown-trigger-btn:hover,
+.fi-sidebar .fi-user-menu-trigger:hover {
+    background-color: rgb(245 247 246 / 0.08);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn:hover {
+    background-color: var(--lumbung-bg);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label {
+    color: var(--lumbung-primary);
+    font-weight: 600;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-grouped-border-part {
+    background-color: var(--lumbung-primary);
+}
+
+/* Menu user di kaki sidebar */
+.fi-sidebar .fi-user-menu-trigger,
+.fi-sidebar .fi-user-menu-trigger-text {
+    color: var(--lumbung-bg);
+}
+
+
+/* ---------- Kartu, widget, tabel: border tanpa bayangan ---------- */
+.fi-section,
+.fi-wi-stats-overview-stat,
+.fi-ta-ctn {
+    box-shadow: none;
+    border: 1px solid var(--lumbung-border);
+    border-radius: 16px;
+    background-color: var(--lumbung-surface);
+}
+
+/* ---------- Judul ---------- */
+.fi-header-heading,
+.fi-simple-header-heading,
+.fi-wi-stats-overview-stat-value {
+    font-family: var(--lumbung-heading-font);
+    letter-spacing: -0.02em;
+    color: var(--lumbung-text);
+}
+
+/* ---------- Tombol & input ---------- */
+.fi-btn,
+.fi-input-wrp {
+    border-radius: 10px;
+}
+
+.fi-btn:not(.fi-size-xs):not(.fi-size-sm) {
+    min-height: 44px;
+}
+
+/* Tombol utama: hover lebih gelap (#0A2A2B), bukan lebih terang seperti bawaan Filament */
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-disabled):not([disabled]):hover {
+    background-color: var(--lumbung-primary-hover);
+    color: #ffffff;
+}
+
+.fi-input-wrp {
+    min-height: 44px;
+    box-shadow: 0 0 0 1px var(--lumbung-border-input);
+}
+
+.fi-input-wrp:not(.fi-disabled):not(.fi-invalid):focus-within {
+    box-shadow: 0 0 0 2px var(--lumbung-accent);
+}
+
+.fi-input-wrp.fi-invalid {
+    box-shadow: 0 0 0 1px #a33a12;
+}
+
+.fi-input-wrp.fi-invalid:focus-within {
+    box-shadow: 0 0 0 2px #a33a12;
+}
+
+/* Angka uang rata & sejajar (DESIGN 7) */
+.lumbung-money {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
