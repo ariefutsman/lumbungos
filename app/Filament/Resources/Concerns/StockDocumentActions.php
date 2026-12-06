@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Concerns;
 
 use App\Domain\Inventory\Actions\DeleteStockDocumentAction;
+use App\Domain\Inventory\Actions\VoidStockDocumentAction;
 use App\Domain\Inventory\Models\StockAdjustment;
 use App\Domain\Inventory\Models\StockOpname;
 use App\Domain\Inventory\Models\StockTransfer;
 use App\Filament\Concerns\HandlesDomainExceptions;
+use App\Filament\Support\VoidDocumentAction;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Aksi halaman lihat dokumen persediaan: hapus & ubah draft, posting (D-045).
@@ -42,6 +45,7 @@ trait StockDocumentActions
 
                     return true;
                 }),
+            VoidDocumentAction::make(fn (User $user, Model $record, string $reason): Model => app(VoidStockDocumentAction::class)->execute($user, $record, $reason)),
             EditAction::make()
                 ->color('gray'),
             Action::make('post')

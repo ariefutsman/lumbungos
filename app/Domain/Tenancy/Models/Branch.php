@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use App\Domain\Tenancy\Services\BranchAccess;
@@ -30,9 +31,10 @@ class Branch extends Model
 {
     use BelongsToCompany;
     use Blameable;
-
     /** @use HasFactory<BranchFactory> */
     use HasFactory;
+
+    use LogsModelActivity;
 
     use SoftDeletes;
 

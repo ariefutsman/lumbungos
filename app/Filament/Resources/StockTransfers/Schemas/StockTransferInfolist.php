@@ -62,7 +62,7 @@ class StockTransferInfolist
                 'notes' => $line->notes,
                 'total' => $line->total_cost === null ? '–' : Rupiah::display($line->total_cost),
             ])->all(),
-            'total' => $record->isPosted() ? Rupiah::display(Money::sum($lines->map(fn (StockTransferLine $line): Money => $line->total_cost ?? Money::zero()))) : null,
+            'total' => ! $record->isDraft() ? Rupiah::display(Money::sum($lines->map(fn (StockTransferLine $line): Money => $line->total_cost ?? Money::zero()))) : null,
         ];
     }
 }

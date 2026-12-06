@@ -1,8 +1,8 @@
 <?php
 
+use App\Domain\Audit\Models\Activity;
 use Spatie\Activitylog\Actions\CleanActivityLogAction;
 use Spatie\Activitylog\Actions\LogActivityAction;
-use Spatie\Activitylog\Models\Activity;
 
 return [
 
@@ -12,10 +12,10 @@ return [
     'enabled' => env('ACTIVITYLOG_ENABLED', true),
 
     /*
-     * When the clean command is executed, all recording activities older than
-     * the number of days specified here will be deleted.
+     * Audit log akuntansi disimpan tanpa batas (D-091): perintah activitylog:clean tidak dijadwalkan.
+     * Nilai ini hanya dipakai bila perintah itu dijalankan manual dengan sengaja.
      */
-    'clean_after_days' => 365,
+    'clean_after_days' => 3650,
 
     /*
      * If no log name is passed to the activity() helper

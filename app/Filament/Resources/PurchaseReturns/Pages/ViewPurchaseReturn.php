@@ -9,6 +9,7 @@ use App\Filament\Resources\Concerns\PurchaseDocumentActions;
 use App\Filament\Resources\PurchaseReturns\PurchaseReturnResource;
 use App\Filament\Support\ApplySupplierDepositAction;
 use App\Filament\Support\RefundDepositAction;
+use App\Filament\Support\VoidDepositAllocationAction;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
 
@@ -28,6 +29,6 @@ class ViewPurchaseReturn extends ViewRecord
      */
     protected function extraHeaderActions(): array
     {
-        return [ApplySupplierDepositAction::make(), RefundDepositAction::make()];
+        return [ApplySupplierDepositAction::make(), RefundDepositAction::make(), VoidDepositAllocationAction::make()];
     }
 }

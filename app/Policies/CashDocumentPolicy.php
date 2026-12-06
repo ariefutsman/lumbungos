@@ -16,7 +16,7 @@ use App\Models\User;
 /**
  * Transaksi kas & bank (PRD 5): Owner, Admin, Akuntan, Kasir (cabang sendiri, D-083).
  * Lihat: cukup salah satu cabang dokumen. Ubah/hapus/posting: semua cabang dokumen (transfer antar cabang = kedua cabang).
- * Draft boleh diubah/dihapus; dokumen posted dan pengembalian uang muka final (void di Fase 8).
+ * Draft boleh diubah/dihapus; dokumen posted (termasuk pengembalian uang muka) hanya bisa di-void (PRD 8).
  */
 class CashDocumentPolicy
 {
@@ -59,6 +59,16 @@ class CashDocumentPolicy
     public function post(User $user, CashTransaction $transaction): bool
     {
         return $this->update($user, $transaction) && $user->can(Permission::CashPost->value);
+    }
+
+    /**
+     * Void kas posted (PRD 5 & 8): Owner & Akuntan (`journal.void`) yang mengakses semua cabang dokumen.
+     */
+    public function void(User $user, CashTransaction $transaction): bool
+    {
+        return $user->can(Permission::JournalVoid->value)
+            && $transaction->isPosted()
+            && $this->inAllBranches($user, $transaction);
     }
 
     /**

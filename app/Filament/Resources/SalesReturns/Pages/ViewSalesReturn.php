@@ -9,6 +9,7 @@ use App\Filament\Resources\Concerns\SalesDocumentActions;
 use App\Filament\Resources\SalesReturns\SalesReturnResource;
 use App\Filament\Support\ApplyDepositAction;
 use App\Filament\Support\RefundDepositAction;
+use App\Filament\Support\VoidDepositAllocationAction;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
 
@@ -28,6 +29,6 @@ class ViewSalesReturn extends ViewRecord
      */
     protected function extraHeaderActions(): array
     {
-        return [ApplyDepositAction::make(), RefundDepositAction::make()];
+        return [ApplyDepositAction::make(), RefundDepositAction::make(), VoidDepositAllocationAction::make()];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Inventory\Concerns\HasAccountOverrides;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -26,6 +27,7 @@ class ProductCategory extends Model
     use BelongsToCompany;
     use Blameable;
     use HasAccountOverrides;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

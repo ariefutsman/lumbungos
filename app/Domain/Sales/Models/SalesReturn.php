@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Sales\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Sales\Concerns\IsSalesDocument;
+use App\Domain\Sales\Enums\AllocationKind;
 use App\Domain\Sales\Enums\SalesDocumentStatus;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -41,6 +43,7 @@ class SalesReturn extends Model
     use BelongsToCompany;
     use Blameable;
     use IsSalesDocument;
+    use LogsModelActivity;
 
     protected $fillable = [
         'date',
@@ -99,5 +102,18 @@ class SalesReturn extends Model
     public function warehouse(): BelongsTo
     {
         return $this->belongsTo(Warehouse::class)->withTrashed();
+    }
+
+    /**
+     * Alokasi uang muka dari dokumen ini ke faktur yang masih berlaku (bisa di-void, D-089).
+     *
+     * @return HasMany<PaymentAllocation, $this>
+     */
+    public function depositAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class, 'sales_return_id')
+            ->where('kind', AllocationKind::Deposit->value)
+            ->where('is_posted', true)
+            ->orderBy('id');
     }
 }

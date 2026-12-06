@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Concerns;
 
 use App\Domain\Sales\Actions\DeleteSalesDocumentAction;
+use App\Domain\Sales\Actions\VoidSalesDocumentAction;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Sales\Models\SalesInvoice;
 use App\Domain\Sales\Models\SalesReturn;
 use App\Filament\Concerns\HandlesDomainExceptions;
+use App\Filament\Support\VoidDocumentAction;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Aksi halaman lihat dokumen penjualan: hapus & ubah draft, posting.
@@ -59,6 +62,7 @@ trait SalesDocumentActions
 
                     return true;
                 }),
+            VoidDocumentAction::make(fn (User $user, Model $record, string $reason): Model => app(VoidSalesDocumentAction::class)->execute($user, $record, $reason)),
             EditAction::make()
                 ->color('gray'),
             Action::make('post')

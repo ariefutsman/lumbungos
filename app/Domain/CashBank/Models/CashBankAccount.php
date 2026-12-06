@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\CashBank\Models;
 
 use App\Domain\Accounting\Models\Account;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\CashBank\Enums\CashBankType;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -33,6 +34,7 @@ class CashBankAccount extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

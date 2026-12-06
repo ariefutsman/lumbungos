@@ -7,6 +7,7 @@ namespace App\Domain\Inventory\Services;
 use App\Domain\Inventory\DTOs\StockEntry;
 use App\Domain\Inventory\DTOs\StockState;
 use App\Domain\Inventory\Enums\RecalculationStatus;
+use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Exceptions\InventoryException;
 use App\Domain\Inventory\Jobs\RecalculateAverageCostJob;
 use App\Domain\Inventory\Models\InventoryRecalculation;
@@ -117,6 +118,64 @@ final class InventoryService
     }
 
     /**
+     * Membalik mutasi dokumen yang di-void (D-090): mutasi baru bertipe `void` bertanggal sama, arah berlawanan,
+     * dan bernilai sama persis dengan mutasi aslinya, sehingga qty & nilai kembali seperti sebelum dokumen ada.
+     * Pembalik barang masuk ditolak bila stoknya sudah terpakai (kecuali stok minus diizinkan).
+     */
+    public function reverse(StockMovement $original): StockMovement
+    {
+        return DB::transaction(function () use ($original): StockMovement {
+            $balance = $this->lockBalance($original->product_id, $original->warehouse_id);
+            $original = StockMovement::query()->lockForUpdate()->findOrFail($original->getKey());
+
+            if ($original->type === StockMovementType::Void || StockMovement::query()->where('reversed_movement_id', $original->id)->exists()) {
+                throw InventoryException::make('movement_already_reversed');
+            }
+
+            $incoming = $original->isIncoming();
+            $quantity = Decimal::qty((string) ($incoming ? $original->qty_in : $original->qty_out));
+            $total = $original->total_cost;
+
+            $entry = new StockEntry(
+                productId: $original->product_id,
+                warehouseId: $original->warehouse_id,
+                branchId: $original->branch_id,
+                date: $original->date,
+                type: StockMovementType::Void,
+                quantity: $quantity,
+                source: $original->source ?? $original,
+                sourceLineId: $original->source_line_id,
+                totalCost: $total,
+                inventoryAccountId: $original->inventory_account_id,
+                counterAccountId: $original->counter_account_id,
+                counterBranchId: $original->counter_branch_id,
+                reversedMovementId: $original->id,
+            );
+
+            $backdated = $this->hasLaterMovements($entry->productId, $entry->warehouseId, $entry->date);
+            $previous = $backdated ? $this->stateAt($entry->productId, $entry->warehouseId, $entry->date) : $this->stateOf($balance);
+
+            if ($incoming) {
+                if (! $this->settings->allowsNegativeStock()) {
+                    $this->ensureAvailable($entry, $previous, $backdated);
+                }
+
+                $next = AverageCost::outAt($previous, $quantity, $total);
+                $movement = $this->write($entry, $next, unitCost: AverageCost::unitCost($quantity, $total), total: $total, qtyOut: $quantity);
+                $this->applyToBalance($balance, $backdated, $next, $quantity->negated(), $total->negated(), $entry);
+
+                return $movement;
+            }
+
+            $next = AverageCost::in($previous, $quantity, $total);
+            $movement = $this->write($entry, $next, unitCost: AverageCost::unitCost($quantity, $total), total: $total, qtyIn: $quantity);
+            $this->applyToBalance($balance, $backdated, $next, $quantity, $total, $entry);
+
+            return $movement;
+        });
+    }
+
+    /**
      * Posisi stok pada akhir tanggal tertentu (dari ledger).
      */
     public function stateAt(int $productId, int $warehouseId, DateTimeInterface $date): StockState
@@ -179,10 +238,15 @@ final class InventoryService
             return;
         }
 
+        // Pasangan mutasi asli + pembalik void (bertanggal sama) saling meniadakan, jadi saldo di antaranya diabaikan (D-090).
         $lowest = StockMovement::query()
             ->where('product_id', $entry->productId)
             ->where('warehouse_id', $entry->warehouseId)
             ->where('date', '>', $entry->date->format('Y-m-d'))
+            ->whereNull('reversed_movement_id')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')
+                ->from('stock_movements AS reversal')
+                ->whereColumn('reversal.reversed_movement_id', 'stock_movements.id'))
             ->min('balance_qty');
 
         if ($lowest !== null && Decimal::qty((string) $lowest)->minus($entry->quantity)->isNegative()) {
@@ -213,6 +277,7 @@ final class InventoryService
             'counter_account_id' => $entry->counterAccountId,
             'counter_branch_id' => $entry->counterBranchId,
             'paired_movement_id' => $entry->pairedMovementId,
+            'reversed_movement_id' => $entry->reversedMovementId,
             'created_by' => auth()->id(),
         ]);
         $movement->source()->associate($entry->source);

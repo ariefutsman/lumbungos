@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -23,6 +24,7 @@ class Unit extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

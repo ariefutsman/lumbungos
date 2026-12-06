@@ -314,8 +314,39 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Dasbor (kartu Kas & Bank, "Kas di laci" kasir) → Fase 11.
 - Ekspor saldo kas → Fase 11.
 
+## Fase 8 — Void & Audit ✅ Selesai (7 Des 2026)
+
+### Selesai
+- **Database:** status `void` dan kolom `void_reason`, `voided_at`, `voided_by` di semua tabel dokumen (CHECK status & alasan); `payment_allocations` bisa dibatalkan; `stock_movements.reversed_movement_id` + tipe `void`; `activity_log.company_id`. Kedua migration bisa di-rollback.
+- **Domain:**
+  - `DocumentVoider` (`app/Domain/Shared/Services`): alasan, wewenang & cabang, kunci dokumen posted, periode terbuka, balik mutasi stok, balik semua jurnal dokumen, tandai void.
+  - Action: `VoidSalesDocumentAction`, `VoidPurchaseDocumentAction`, `VoidCashTransactionAction`, `VoidStockDocumentAction`, `VoidDepositAllocationAction` (D-087 s.d. D-089).
+  - `InventoryService::reverse` dan `AverageCost::outAt`; hitung ulang biaya rata-rata mengikuti nilai mutasi aslinya untuk pembalik (D-090).
+  - Audit: model `Activity` per perusahaan, trait `LogsModelActivity` di 28 model header master & dokumen (D-091).
+- **UI Filament:**
+  - Tombol **Void** (alasan wajib) di halaman lihat 12 jenis dokumen + saldo awal piutang/utang/stok; info alasan, waktu, dan pelaku void di halaman dokumen; badge status Void.
+  - Aksi **Void alokasi uang muka** di Penerimaan, Retur Penjualan, Pembayaran Supplier, Retur Pembelian.
+  - **Pengaturan → Log Audit**: daftar (filter tanggal, user, aktivitas, modul) dan rincian sebelum → sesudah, hanya-baca.
+- **Policy:** method `void`/`voidDeposit` di policy dokumen penjualan, pembelian, kas, stok; `ActivityPolicy`.
+- **Data demo:** satu kas keluar salah input yang sudah di-void; audit log demo tercatat atas nama Owner.
+- **Test:** 767 test lulus (2.619 asersi) di PostgreSQL (paralel 4 proses); Pint bersih.
+
+### Acceptance Criteria Fase 8
+| AC | Status | Bukti |
+|---|---|---|
+| Void membuat jurnal pembalik & mengembalikan stok | ✅ | `tests/Feature/Void/*`: faktur penjualan (skenario 15.6: neraca saldo, stok, dan piutang kembali seperti sebelum faktur), void mundur menghitung ulang avg cost, retur, penerimaan, faktur/retur/pembayaran pembelian, kas masuk/keluar ber-PPh/transfer antar cabang, penyesuaian, transfer, opname, saldo awal stok; jurnal pembalik bertanggal sama |
+| Aturan void (PRD 8) | ✅ | alasan wajib, hanya posted, periode tertutup ditolak, Owner & Akuntan saja, urutan pembayaran → retur → faktur, uang muka terpakai, stok sudah terpakai ditolak kecuali stok minus diizinkan |
+| Audit log mencatat user, waktu, sebelum/sesudah | ✅ | `tests/Feature/Audit/AuditLogTest.php`: create/update master (nilai sebelum & sesudah, user, waktu, perusahaan), event posted & voided beserta alasan, isolasi tenant, matriks akses (Kasir 403), halaman daftar & rincian |
+| UI | ✅ | `VoidUiTest.php`: tombol Void di faktur, penerimaan, faktur pembelian, kas keluar, penyesuaian stok; tersembunyi untuk Admin; void alokasi uang muka |
+| `php artisan test` hijau & Pint bersih | ✅ | 767 lulus; Pint passed |
+
+### Belum / ditunda
+- Event tutup/buka periode → Fase 10 (model `Period`/`FiscalYear` sudah tercatat otomatis).
+- Laporan pajak wajib menyaring dokumen posted (D-087) → Fase 11.
+- Ekspor audit log → bila diminta.
+
 ## Langkah berikutnya
-Fase 8 — Void & Audit (PRD Bagian 14).
+Fase 9 — Impor Excel & Mutasi Bank (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

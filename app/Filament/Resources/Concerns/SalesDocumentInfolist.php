@@ -10,6 +10,7 @@ use App\Domain\Sales\Models\SalesInvoice;
 use App\Domain\Sales\Models\SalesReturn;
 use App\Domain\Tenancy\Enums\Permission;
 use App\Filament\Resources\Journals\JournalResource;
+use App\Filament\Support\VoidInfoEntries;
 use Filament\Infolists\Components\TextEntry;
 
 /**
@@ -55,14 +56,15 @@ final class SalesDocumentInfolist
                 ->url(fn (SalesInvoice|SalesReturn|Payment $record): ?string => $record->journal_id !== null && (auth()->user()?->can(Permission::JournalView->value) ?? false)
                     ? JournalResource::getUrl('view', ['record' => $record->journal_id])
                     : null)
-                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => $record->isPosted()),
+                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => ! $record->isDraft()),
             TextEntry::make('posted_at')
                 ->label(__('sales.fields.posted_at'))
                 ->dateTime('d/m/Y H:i')
-                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => $record->isPosted()),
+                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => ! $record->isDraft()),
             TextEntry::make('poster.name')
                 ->label(__('sales.fields.posted_by'))
-                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => $record->isPosted()),
+                ->visible(fn (SalesInvoice|SalesReturn|Payment $record): bool => ! $record->isDraft()),
+            ...VoidInfoEntries::make(),
         ];
     }
 }

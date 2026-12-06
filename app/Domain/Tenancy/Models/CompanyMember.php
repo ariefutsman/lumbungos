@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use App\Domain\Tenancy\Enums\CompanyRole;
@@ -25,6 +26,7 @@ class CompanyMember extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
 
     protected $table = 'company_user';
 

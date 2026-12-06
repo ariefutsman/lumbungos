@@ -11,6 +11,7 @@ use App\Domain\Sales\Enums\SalesDocumentStatus;
 use App\Domain\Tenancy\Enums\Permission;
 use App\Filament\Resources\Journals\JournalResource;
 use App\Filament\Support\SalesDocumentLinks;
+use App\Filament\Support\VoidInfoEntries;
 use App\Support\Formatting\Rupiah;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
@@ -76,10 +77,11 @@ final class CashTransactionInfolist
                             ->url(fn (CashTransaction $record): ?string => $record->journal_id !== null && (auth()->user()?->can(Permission::JournalView->value) ?? false)
                                 ? JournalResource::getUrl('view', ['record' => $record->journal_id])
                                 : null)
-                            ->visible(fn (CashTransaction $record): bool => $record->isPosted()),
+                            ->visible(fn (CashTransaction $record): bool => ! $record->isDraft()),
                         TextEntry::make('poster.name')
                             ->label(__('sales.fields.posted_by'))
-                            ->visible(fn (CashTransaction $record): bool => $record->isPosted()),
+                            ->visible(fn (CashTransaction $record): bool => ! $record->isDraft()),
+                        ...VoidInfoEntries::make(),
                     ]),
                 Section::make(__('cash.fields.lines'))
                     ->columnSpanFull()

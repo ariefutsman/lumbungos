@@ -9,6 +9,7 @@ return [
     'status' => [
         'draft' => 'Draft',
         'posted' => 'Posted',
+        'void' => 'Void',
     ],
 
     'invoice_kind' => [

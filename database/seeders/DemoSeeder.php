@@ -11,6 +11,7 @@ use App\Domain\Accounting\Models\Account;
 use App\Domain\CashBank\Actions\PostCashTransactionAction;
 use App\Domain\CashBank\Actions\SaveCashBankAccountAction;
 use App\Domain\CashBank\Actions\SaveCashTransactionAction;
+use App\Domain\CashBank\Actions\VoidCashTransactionAction;
 use App\Domain\CashBank\Enums\CashTransactionType;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\Inventory\Actions\FillStockOpnameLinesAction;
@@ -115,6 +116,9 @@ class DemoSeeder extends Seeder
                 'role' => CompanyRole::Accountant,
                 'branch_ids' => [],
             ]);
+
+            // Audit log demo mencatat Owner sebagai pelaku (D-091), bukan "Sistem".
+            auth()->setUser($owner);
 
             $this->seedJournals($owner, $bandung);
             $this->seedMasterData($bandung);
@@ -397,6 +401,16 @@ class DemoSeeder extends Seeder
             'counterparty' => 'Pemilik Ruko Asia Afrika',
             'lines' => [['account_id' => $account('6-2000'), 'description' => 'Sewa ruko Desember', 'amount' => '3000000']],
         ]));
+
+        // Contoh void (Fase 8): kas keluar salah input dibatalkan dengan jurnal pembalik.
+        $wrong = $post->execute($owner, $save->execute($owner, CashTransactionType::Out, [
+            'date' => $day(11),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1101'),
+            'counterparty' => 'Toko ATK Sinar',
+            'lines' => [['account_id' => $account('6-9000'), 'description' => 'Alat tulis kantor', 'amount' => '275000']],
+        ]));
+        app(VoidCashTransactionAction::class)->execute($owner, $wrong, 'Tercatat dua kali, nota yang sama sudah dicatat lewat faktur pembelian.');
 
         $save->execute($owner, CashTransactionType::In, [
             'date' => $day(12),

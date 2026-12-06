@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchasing\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Purchasing\Concerns\IsPurchaseDocument;
 use App\Domain\Purchasing\Enums\PurchaseInvoiceKind;
 use App\Domain\Sales\Enums\PaymentStatus;
@@ -71,6 +72,7 @@ class PurchaseInvoice extends Model
     use BelongsToCompany;
     use Blameable;
     use IsPurchaseDocument;
+    use LogsModelActivity;
 
     public const MONEY = ['subtotal', 'line_discount', 'document_discount', 'dpp', 'vat_base', 'vat', 'withholding_base', 'withholding', 'additional_cost', 'total', 'payable'];
 

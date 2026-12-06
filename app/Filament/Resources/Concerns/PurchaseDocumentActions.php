@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Concerns;
 
 use App\Domain\Purchasing\Actions\DeletePurchaseDocumentAction;
+use App\Domain\Purchasing\Actions\VoidPurchaseDocumentAction;
 use App\Domain\Purchasing\Models\PurchaseInvoice;
 use App\Domain\Purchasing\Models\PurchaseReturn;
 use App\Domain\Purchasing\Models\SupplierPayment;
 use App\Filament\Concerns\HandlesDomainExceptions;
+use App\Filament\Support\VoidDocumentAction;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Aksi halaman lihat dokumen pembelian: hapus & ubah draft, posting.
@@ -51,6 +54,7 @@ trait PurchaseDocumentActions
 
                     return true;
                 }),
+            VoidDocumentAction::make(fn (User $user, Model $record, string $reason): Model => app(VoidPurchaseDocumentAction::class)->execute($user, $record, $reason)),
             EditAction::make()
                 ->color('gray'),
             Action::make('post')

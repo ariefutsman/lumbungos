@@ -6,6 +6,7 @@ namespace App\Domain\Accounting\Models;
 
 use App\Domain\Accounting\Enums\JournalOrigin;
 use App\Domain\Accounting\Enums\JournalStatus;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Period\Models\Period;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -47,6 +48,7 @@ class Journal extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
 
     protected $fillable = [
         'company_id',

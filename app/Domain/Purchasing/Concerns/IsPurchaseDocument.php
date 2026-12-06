@@ -7,6 +7,7 @@ namespace App\Domain\Purchasing\Concerns;
 use App\Domain\Accounting\Models\Journal;
 use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Enums\SalesDocumentStatus;
+use App\Domain\Shared\Concerns\Voidable;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Services\BranchAccess;
 use App\Models\User;
@@ -22,6 +23,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 trait IsPurchaseDocument
 {
+    use Voidable;
+
     /**
      * @return BelongsTo<Branch, $this>
      */

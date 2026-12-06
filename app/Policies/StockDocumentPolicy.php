@@ -58,6 +58,16 @@ class StockDocumentPolicy
         return $this->update($user, $document) && $this->openingAllowed($user, $document, Permission::JournalPost);
     }
 
+    /**
+     * Void dokumen posted (PRD 5 & 8): Owner & Akuntan (`journal.void`) yang mengakses semua cabang dokumen.
+     */
+    public function void(User $user, StockAdjustment|StockTransfer|StockOpname $document): bool
+    {
+        return $user->can(Permission::JournalVoid->value)
+            && $document->isPosted()
+            && $this->inBranch($user, $document);
+    }
+
     public function viewAnyOpening(User $user): bool
     {
         return $user->can(Permission::InventoryView->value) && $user->can(Permission::JournalView->value);

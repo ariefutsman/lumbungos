@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Sales\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\Sales\Concerns\IsSalesDocument;
 use App\Domain\Sales\Enums\PaymentStatus;
@@ -59,6 +60,7 @@ class SalesInvoice extends Model
     use BelongsToCompany;
     use Blameable;
     use IsSalesDocument;
+    use LogsModelActivity;
 
     public const MONEY = ['subtotal', 'line_discount', 'document_discount', 'dpp', 'vat_base', 'vat', 'withholding_base', 'withholding', 'total'];
 

@@ -18,6 +18,8 @@ enum StockMovementType: string
     case SalesReturn = 'sales_return';
     case Purchase = 'purchase';
     case PurchaseReturn = 'purchase_return';
+    /** Pembalik mutasi dokumen yang di-void (D-090). */
+    case Void = 'void';
 
     public function label(): string
     {

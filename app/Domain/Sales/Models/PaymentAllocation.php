@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Models;
 
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Purchasing\Models\PurchaseReturn;
 use App\Domain\Sales\Enums\AllocationKind;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
@@ -14,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Pelunasan faktur (PRD 7.7). `amount` = piutang yang dilunasi, termasuk `withholding` (PPh dipotong pelanggan).
@@ -31,10 +33,14 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property Money $withholding
  * @property int|null $journal_id
  * @property bool $is_posted
+ * @property string|null $void_reason
+ * @property Carbon|null $voided_at
+ * @property int|null $voided_by
  */
 class PaymentAllocation extends Model
 {
     use BelongsToCompany;
+    use LogsModelActivity;
 
     protected $fillable = [
         'payment_id',
@@ -59,6 +65,7 @@ class PaymentAllocation extends Model
             'amount' => MoneyCast::class,
             'withholding' => MoneyCast::class,
             'is_posted' => 'boolean',
+            'voided_at' => 'datetime',
         ];
     }
 

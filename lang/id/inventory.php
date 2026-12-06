@@ -17,11 +17,13 @@ return [
         'sales_return' => 'Retur penjualan',
         'purchase' => 'Pembelian',
         'purchase_return' => 'Retur pembelian',
+        'void' => 'Pembalik (void)',
     ],
 
     'status' => [
         'draft' => 'Draft',
         'posted' => 'Posted',
+        'void' => 'Void',
     ],
 
     'adjustment_kind' => [
@@ -166,6 +168,7 @@ return [
         'lines_required' => 'Isi minimal satu baris produk.',
         'not_draft' => 'Dokumen sudah diposting dan tidak bisa diubah.',
         'insufficient_stock' => 'Stok :product tidak cukup pada :date. Tersedia :available.',
+        'movement_already_reversed' => 'Mutasi stok ini sudah dibalik.',
         'insufficient_later_stock' => 'Transaksi mundur ini membuat stok :product minus pada tanggal sesudahnya. Stok terendah sesudahnya :available.',
     ],
 

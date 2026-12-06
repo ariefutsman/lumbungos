@@ -109,7 +109,7 @@ class PurchaseInvoiceInfolist
                 'discount' => $hasDiscount ? ['label' => __('sales.fields.discount_total'), 'numeric' => true] : null,
                 'amount' => ['label' => __('sales.fields.amount'), 'numeric' => true],
                 'cost' => $hasCost ? ['label' => __('purchasing.fields.cost_amount'), 'numeric' => true] : null,
-                'account' => $record->isPosted() ? ['label' => __('purchasing.fields.debit_account')] : null,
+                'account' => ! $record->isDraft() ? ['label' => __('purchasing.fields.debit_account')] : null,
             ]),
             'rows' => $lines->map(fn (PurchaseInvoiceLine $line): array => [
                 'product' => $line->product?->label().(filled($line->notes) ? ' — '.$line->notes : ''),

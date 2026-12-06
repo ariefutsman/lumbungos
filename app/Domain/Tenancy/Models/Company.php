@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\Blameable;
 use App\Models\User;
 use Database\Factories\CompanyFactory;
@@ -29,9 +30,10 @@ use Illuminate\Support\Str;
 class Company extends Model implements HasName
 {
     use Blameable;
-
     /** @use HasFactory<CompanyFactory> */
     use HasFactory;
+
+    use LogsModelActivity;
 
     use SoftDeletes;
 

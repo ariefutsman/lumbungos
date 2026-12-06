@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\CashBank\Models;
 
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\CashBank\Enums\CashTransactionType;
 use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Enums\SalesDocumentStatus;
 use App\Domain\Sales\Models\Customer;
 use App\Domain\Sales\Models\DocumentTax;
+use App\Domain\Shared\Concerns\Voidable;
 use App\Domain\Tax\Models\TaxRate;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -69,6 +71,8 @@ class CashTransaction extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
+    use Voidable;
 
     protected $table = 'cash_transactions';
 

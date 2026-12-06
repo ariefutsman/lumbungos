@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Purchasing\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -25,6 +26,7 @@ class Supplier extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

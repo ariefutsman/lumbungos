@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\DocumentNumberFormat;
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Audit\Models\Activity;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\CashBank\Models\CashIn;
 use App\Domain\CashBank\Models\CashOut;
@@ -40,6 +41,7 @@ use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Filament\Http\Responses\LoginResponse;
 use App\Models\User;
 use App\Policies\AccountPolicy;
+use App\Policies\ActivityPolicy;
 use App\Policies\BranchPolicy;
 use App\Policies\CashBankAccountPolicy;
 use App\Policies\CashDocumentPolicy;
@@ -109,6 +111,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(CashIn::class, CashDocumentPolicy::class);
         Gate::policy(CashOut::class, CashDocumentPolicy::class);
         Gate::policy(CashTransfer::class, CashDocumentPolicy::class);
+        Gate::policy(Activity::class, ActivityPolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
 

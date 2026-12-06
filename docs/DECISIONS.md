@@ -515,3 +515,45 @@ Format: tanggal · fase · keputusan · alasan.
 - Pelanggan, supplier, produk, tarif pajak, dan rekening kas/bank tidak bisa dihapus bila sudah dirujuk dokumen (draft maupun posted), baris jurnal (partner), atau mutasi stok (`MasterUsageService`). Cukup dinonaktifkan.
 - Tombol hapus tarif pajak disembunyikan bila tarif sudah dipakai.
 - **Status:** disetujui pemilik proyek.
+
+### D-087 · Void dokumen: aturan umum
+- Semua dokumen transaksi (faktur, retur, dan penerimaan penjualan; faktur, retur, dan pembayaran pembelian; kas masuk/keluar/transfer; penyesuaian stok termasuk saldo awal, transfer, dan opname; saldo awal piutang/utang) bisa di-void bila berstatus **posted**. Draft cukup dihapus.
+- Alasan wajib (maks. 255 karakter). Hanya pemegang `journal.void` (Owner & Akuntan, PRD 5) yang bisa mengakses **semua** cabang dokumen. Mode baca-saja menolak void.
+- Semua jurnal posted milik dokumen (jurnal asli dan jurnal koreksi HPP) dibalik dengan `JournalService::reverse`, bertanggal sama dengan jurnal aslinya.
+- **Periode tertutup: void ditolak** (default PRD 8, sama dengan D-027). Tidak ada void bertanggal hari ini.
+- Dokumen berstatus `void` dengan `void_reason`, `voided_at`, `voided_by`. Nomor tetap terpakai. CHECK di database memastikan status `void` selalu punya alasan dan waktu.
+- Dokumen void tidak dihitung di piutang/utang, umur, kartu, dan saldo (semua laporan memakai status `posted` atau buku besar yang sudah berisi jurnal pembalik).
+- Rincian pajak dokumen (`document_taxes`) tidak dihapus. Laporan pajak (Fase 11) wajib menyaring dokumen berstatus `posted`.
+- Harga beli terakhir produk tidak dikembalikan saat faktur pembelian di-void (informasi saja, tidak memengaruhi akuntansi).
+- **Status:** disetujui pemilik proyek.
+
+### D-088 · Urutan void (dokumen turunan dulu)
+- Faktur penjualan/pembelian ditolak bila masih punya pelunasan posted (penerimaan/pembayaran atau alokasi uang muka) atau retur posted. Pesan menyebut nomor dokumen yang harus di-void dulu.
+- Penerimaan, pembayaran supplier, dan retur ditolak bila uang muka hasil dokumen itu sudah dialokasikan ke faktur atau dikembalikan tunai (sisa uang muka ≠ uang muka awal).
+- Void penerimaan/pembayaran: alokasi pelunasannya ditandai batal (`is_posted = false`, `voided_at`), lalu sisa piutang/utang faktur dihitung ulang.
+- Void retur: qty retur di baris faktur dikurangi, sisa piutang/utang faktur dihitung ulang.
+- Void kas pengembalian uang muka: sisa uang muka dokumen sumber bertambah kembali.
+- **Status:** disetujui pemilik proyek.
+
+### D-089 · Void alokasi uang muka
+- Alokasi uang muka (dari penerimaan, retur penjualan, pembayaran supplier, atau retur pembelian) ke faktur bisa di-void sendiri lewat aksi "Void alokasi uang muka" di halaman dokumen sumbernya.
+- Jurnal alokasi dibalik bertanggal sama, sisa uang muka sumber bertambah, sisa faktur dihitung ulang. Periode tanggal alokasi harus terbuka.
+- Tanpa fitur ini faktur yang dilunasi dari uang muka tidak akan pernah bisa di-void.
+- **Status:** disetujui pemilik proyek.
+
+### D-090 · Void dokumen stok: mutasi pembalik
+- Mutasi stok tidak dihapus. Void menulis mutasi baru bertipe `void` (`reversed_movement_id` → mutasi asli, unik) bertanggal sama, arah berlawanan, dan **bernilai sama persis** dengan mutasi aslinya. Qty dan nilai persediaan kembali seperti sebelum dokumen ada.
+- Mutasi dibalik urut id terbalik (transfer masuk di gudang tujuan dibalik sebelum transfer keluarnya).
+- Pembalik barang masuk (pembelian, retur penjualan, penyesuaian/opname masuk, transfer masuk) ditolak bila stoknya sudah terpakai sehingga saldo menjadi minus, kecuali pengaturan "izinkan stok minus" aktif. Pasangan mutasi asli + pembaliknya diabaikan saat mencari saldo terendah sesudahnya.
+- Bila ada mutasi bertanggal sesudahnya, biaya rata-rata dihitung ulang (job antrean D-046). Saat dihitung ulang, pembalik mengikuti nilai baru mutasi aslinya, sehingga koreksi HPP dokumen yang di-void saling meniadakan. Mutasi dokumen lain di tanggal yang lebih akhir dihitung seolah dokumen itu tidak pernah ada; mutasi lain di **tanggal yang sama** yang diposting di antara dokumen asli dan void-nya tetap melihat dokumen itu (batas yang disengaja, sejalan dengan urutan ledger tanggal + id).
+- **Status:** disetujui pemilik proyek.
+
+### D-091 · Audit log
+- spatie/laravel-activitylog dengan model `App\Domain\Audit\Models\Activity`: kolom `company_id` (diisi dari subjek atau perusahaan aktif) dan CompanyScope gagal-tertutup, sehingga log terisolasi per tenant.
+- Model header master & dokumen memakai trait `LogsModelActivity`: event dibuat/diubah/dihapus, hanya kolom yang berubah, nilai sebelum & sesudah disimpan **mentah dari database** (uang = desimal string, tanpa float). Kolom `created_at`, `updated_at`, `company_id`, dan kata sandi tidak dicatat.
+- Perubahan status draft → posted dicatat sebagai event **Diposting**; ke void (atau alokasi yang dibatalkan) sebagai **Di-void**, lengkap dengan alasannya.
+- Baris dokumen tidak dicatat per baris; jumlah barisnya disimpan di properti `lines_count`.
+- Tutup/buka periode belum ada; model `Period`/`FiscalYear` sudah tercatat otomatis sehingga perubahan statusnya di Fase 10 ikut terekam.
+- Halaman **Pengaturan → Log Audit** hanya-baca (`audit.view`: Owner, Admin, Akuntan; Kasir tidak): filter tanggal, user, aktivitas, modul; rincian tabel sebelum → sesudah.
+- Log **disimpan tanpa batas**: perintah `activitylog:clean` tidak dijadwalkan.
+- **Status:** disetujui pemilik proyek.

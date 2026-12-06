@@ -51,6 +51,21 @@ final class AverageCost
         return [$cost, new StockState(Decimal::qty($qty), $previous->value->minus($cost), $previous->avgCost)];
     }
 
+    /**
+     * Keluar dengan nilai tetap (pembalik barang masuk saat void, D-090): avg dihitung ulang dari sisa nilai.
+     */
+    public static function outAt(StockState $previous, BigDecimal $quantity, Money $total): StockState
+    {
+        $qty = $previous->qty->minus($quantity);
+        $value = $previous->value->minus($total);
+
+        $avg = $qty->isPositive()
+            ? BigRational::of($value->getAmount())->dividedBy($qty)->toScale(Decimal::COST_SCALE, RoundingMode::HalfUp)
+            : $previous->avgCost;
+
+        return new StockState(Decimal::qty($qty), $value, $avg->isNegative() ? Decimal::cost(0) : $avg);
+    }
+
     public static function unitCost(BigDecimal $quantity, Money $total): BigDecimal
     {
         if (! $quantity->isPositive()) {

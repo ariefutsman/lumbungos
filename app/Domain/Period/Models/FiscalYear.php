@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Period\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Period\Enums\PeriodStatus;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
@@ -22,6 +23,7 @@ class FiscalYear extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
 
     protected $fillable = [
         'company_id',

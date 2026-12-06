@@ -15,7 +15,7 @@ use App\Models\User;
 /**
  * Dokumen pembelian (PRD 5): Owner, Admin, Akuntan; dibatasi cabang dokumen. Kasir tidak punya akses.
  * Saldo awal utang hanya Owner & Akuntan, sama seperti saldo awal akun (D-076).
- * Draft boleh diubah/dihapus; dokumen posted final (void di Fase 8).
+ * Draft boleh diubah/dihapus; dokumen posted hanya bisa di-void (PRD 8).
  */
 class PurchaseDocumentPolicy
 {
@@ -69,6 +69,27 @@ class PurchaseDocumentPolicy
         return $user->can(Permission::PurchasePost->value)
             && $document->isPosted()
             && $document->deposit_remaining->isPositive()
+            && $this->inBranch($user, $document);
+    }
+
+    /**
+     * Void dokumen posted (PRD 5 & 8): Owner & Akuntan (`journal.void`). Aturan urutan diperiksa action domain (D-088).
+     */
+    public function void(User $user, PurchaseInvoice|PurchaseReturn|SupplierPayment $document): bool
+    {
+        return $user->can(Permission::JournalVoid->value)
+            && $document->isPosted()
+            && $this->inBranch($user, $document);
+    }
+
+    /**
+     * Void alokasi uang muka dari dokumen ini ke faktur (D-089).
+     */
+    public function voidDeposit(User $user, PurchaseReturn|SupplierPayment $document): bool
+    {
+        return $user->can(Permission::JournalVoid->value)
+            && $document->isPosted()
+            && $document->depositAllocations()->exists()
             && $this->inBranch($user, $document);
     }
 

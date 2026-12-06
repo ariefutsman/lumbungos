@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Tax\Models;
 
 use App\Domain\Accounting\Models\Account;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tax\DTOs\TaxRateData;
 use App\Domain\Tax\Enums\TaxType;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
@@ -38,6 +39,7 @@ class TaxRate extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

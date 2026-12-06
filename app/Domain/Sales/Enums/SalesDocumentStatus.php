@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Enums;
 
 /**
- * Status dokumen penjualan. Void ditambahkan di Fase 8.
+ * Status dokumen penjualan. Void: dibatalkan dengan jurnal pembalik (PRD 8, D-087).
  */
 enum SalesDocumentStatus: string
 {
     case Draft = 'draft';
     case Posted = 'posted';
+    case Void = 'void';
 
     public function label(): string
     {
@@ -22,6 +23,7 @@ enum SalesDocumentStatus: string
         return match ($this) {
             self::Draft => 'gray',
             self::Posted => 'success',
+            self::Void => 'danger',
         };
     }
 

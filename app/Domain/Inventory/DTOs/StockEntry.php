@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * - `quantity`: qty dalam satuan dasar (> 0).
  * - Barang masuk: `totalCost` (nilai tetap) atau `unitCost` per satuan dasar.
  * - `counterAccountId` / `counterBranchId`: akun & cabang lawan untuk jurnal (null = tanpa jurnal, mis. transfer satu cabang).
+ * - `reversedMovementId`: mutasi asli yang dibalik oleh void (D-090).
  */
 final readonly class StockEntry
 {
@@ -34,5 +35,6 @@ final readonly class StockEntry
         public ?int $counterAccountId = null,
         public ?int $counterBranchId = null,
         public ?int $pairedMovementId = null,
+        public ?int $reversedMovementId = null,
     ) {}
 }

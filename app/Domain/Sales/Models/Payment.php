@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\Sales\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Concerns\IsSalesDocument;
+use App\Domain\Sales\Enums\AllocationKind;
 use App\Domain\Sales\Enums\PaymentType;
 use App\Domain\Sales\Enums\SalesDocumentStatus;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
@@ -44,6 +46,7 @@ class Payment extends Model
     use BelongsToCompany;
     use Blameable;
     use IsSalesDocument;
+    use LogsModelActivity;
 
     protected $fillable = [
         'type',
@@ -124,5 +127,18 @@ class Payment extends Model
     protected function receipts(Builder $query): void
     {
         $query->where($query->qualifyColumn('type'), PaymentType::Receive->value);
+    }
+
+    /**
+     * Alokasi uang muka dari dokumen ini ke faktur yang masih berlaku (bisa di-void, D-089).
+     *
+     * @return HasMany<PaymentAllocation, $this>
+     */
+    public function depositAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class, 'payment_id')
+            ->where('kind', AllocationKind::Deposit->value)
+            ->where('is_posted', true)
+            ->orderBy('id');
     }
 }

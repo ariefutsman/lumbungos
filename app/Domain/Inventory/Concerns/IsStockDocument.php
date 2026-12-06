@@ -6,6 +6,7 @@ namespace App\Domain\Inventory\Concerns;
 
 use App\Domain\Accounting\Models\Journal;
 use App\Domain\Inventory\Enums\StockDocumentStatus;
+use App\Domain\Shared\Concerns\Voidable;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Warehouse;
 use App\Models\User;
@@ -19,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 trait IsStockDocument
 {
+    use Voidable;
+
     /**
      * @return BelongsTo<Branch, $this>
      */

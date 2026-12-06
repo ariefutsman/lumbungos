@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Models;
 
 use App\Domain\Accounting\Models\Account;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use App\Support\Money\Money;
@@ -31,6 +32,7 @@ class Customer extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

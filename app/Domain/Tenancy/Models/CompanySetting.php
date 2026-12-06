@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,7 @@ class CompanySetting extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
 
     protected $fillable = [
         'company_id',

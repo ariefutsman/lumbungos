@@ -6,6 +6,7 @@ namespace App\Domain\Accounting\Models;
 
 use App\Domain\Accounting\Enums\AccountType;
 use App\Domain\Accounting\Enums\NormalBalance;
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -34,6 +35,7 @@ class Account extends Model
 {
     use BelongsToCompany;
     use Blameable;
+    use LogsModelActivity;
     use SoftDeletes;
 
     protected $fillable = [

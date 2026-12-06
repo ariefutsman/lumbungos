@@ -73,7 +73,7 @@ class StockAdjustmentInfolist
                 'notes' => $line->notes,
                 'total' => $line->total_cost === null ? '–' : ($line->direction === StockDirection::Out ? '−' : '').Rupiah::display($line->total_cost),
             ])->all(),
-            'total' => $record->isPosted() ? Rupiah::display(Money::sum($lines->map(fn (StockAdjustmentLine $line): Money => $line->direction === StockDirection::Out ? $line->total_cost->negated() : $line->total_cost))) : null,
+            'total' => ! $record->isDraft() ? Rupiah::display(Money::sum($lines->map(fn (StockAdjustmentLine $line): Money => $line->direction === StockDirection::Out ? $line->total_cost->negated() : $line->total_cost))) : null,
         ];
     }
 }

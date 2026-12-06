@@ -6,14 +6,17 @@ namespace App\Filament\Resources\Concerns;
 
 use App\Domain\CashBank\Actions\DeleteCashTransactionAction;
 use App\Domain\CashBank\Actions\PostCashTransactionAction;
+use App\Domain\CashBank\Actions\VoidCashTransactionAction;
 use App\Domain\CashBank\Models\CashTransaction;
 use App\Filament\Concerns\HandlesDomainExceptions;
+use App\Filament\Support\VoidDocumentAction;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Aksi halaman lihat transaksi kas: hapus & ubah draft, posting.
@@ -36,6 +39,7 @@ trait CashDocumentActions
 
                     return true;
                 }),
+            VoidDocumentAction::make(fn (User $user, Model $record, string $reason): Model => app(VoidCashTransactionAction::class)->execute($user, $record, $reason)),
             EditAction::make()
                 ->color('gray'),
             Action::make('post')

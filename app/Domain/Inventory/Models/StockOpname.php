@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Inventory\Models;
 
+use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Inventory\Concerns\IsStockDocument;
 use App\Domain\Inventory\Enums\StockDocumentStatus;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
@@ -33,6 +34,7 @@ class StockOpname extends Model
     use BelongsToCompany;
     use Blameable;
     use IsStockDocument;
+    use LogsModelActivity;
 
     protected $fillable = [
         'date',

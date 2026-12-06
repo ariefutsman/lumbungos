@@ -66,7 +66,7 @@ class StockOpnameInfolist
                 'notes' => $line->notes,
                 'total' => $line->total_cost === null ? '–' : Rupiah::display(Money::of((string) $line->total_cost)),
             ])->all(),
-            'total' => $record->isPosted() ? Rupiah::display(Money::sum($lines->map(fn (StockOpnameLine $line): Money => Money::of((string) ($line->total_cost ?? '0'))))) : null,
+            'total' => ! $record->isDraft() ? Rupiah::display(Money::sum($lines->map(fn (StockOpnameLine $line): Money => Money::of((string) ($line->total_cost ?? '0'))))) : null,
         ];
     }
 }

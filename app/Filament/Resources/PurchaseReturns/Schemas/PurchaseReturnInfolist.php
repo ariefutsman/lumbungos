@@ -65,7 +65,7 @@ class PurchaseReturnInfolist
                 'notes' => ['label' => __('sales.fields.line_notes')],
                 'dpp' => ['label' => __('sales.fields.dpp'), 'numeric' => true],
                 'vat' => ['label' => __('sales.fields.vat'), 'numeric' => true],
-                'cost' => $record->isPosted() ? ['label' => __('purchasing.fields.cost_amount'), 'numeric' => true] : null,
+                'cost' => ! $record->isDraft() ? ['label' => __('purchasing.fields.cost_amount'), 'numeric' => true] : null,
             ]),
             'rows' => $record->lines()->with(['product', 'unit'])->get()->map(fn (PurchaseReturnLine $line): array => [
                 'product' => $line->product?->label(),

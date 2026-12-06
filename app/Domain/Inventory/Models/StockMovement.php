@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property int|null $counter_account_id
  * @property int|null $counter_branch_id
  * @property int|null $paired_movement_id
+ * @property int|null $reversed_movement_id
  */
 class StockMovement extends Model
 {
@@ -59,6 +60,7 @@ class StockMovement extends Model
         'counter_account_id',
         'counter_branch_id',
         'paired_movement_id',
+        'reversed_movement_id',
         'created_by',
     ];
 
@@ -107,6 +109,14 @@ class StockMovement extends Model
     public function pairedMovement(): BelongsTo
     {
         return $this->belongsTo(self::class, 'paired_movement_id');
+    }
+
+    /**
+     * @return BelongsTo<self, $this>
+     */
+    public function reversedMovement(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reversed_movement_id');
     }
 
     public function isIncoming(): bool

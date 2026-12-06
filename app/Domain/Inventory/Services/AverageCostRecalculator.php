@@ -20,7 +20,7 @@ use Throwable;
  *
  * 1. Semua mutasi produk-gudang sejak `from_date` dihitung ulang berurutan (tanggal, id).
  * 2. Biaya barang keluar yang berubah dicatat sebagai selisih; transfer masuk mengikuti biaya transfer keluarnya,
- *    sehingga gudang tujuan ikut dihitung ulang (berantai).
+ *    sehingga gudang tujuan ikut dihitung ulang (berantai). Mutasi pembalik void mengikuti nilai mutasi aslinya (D-090).
  * 3. Selisih dibukukan sebagai jurnal koreksi per dokumen asal, bertanggal sama dengan mutasinya (periode harus terbuka).
  * Semuanya dalam satu transaksi; bila gagal, tidak ada yang berubah dan status antrean menjadi `failed`.
  */
@@ -110,17 +110,26 @@ final class AverageCostRecalculator
 
             if ($movement->isIncoming()) {
                 $quantity = Decimal::qty((string) $movement->qty_in);
-                $total = $movement->type === StockMovementType::TransferIn && $movement->paired_movement_id !== null
-                    ? StockMovement::query()->findOrFail($movement->paired_movement_id)->total_cost
-                    : $old;
+                $total = match (true) {
+                    $movement->reversed_movement_id !== null => $this->mirrored($movement),
+                    $movement->type === StockMovementType::TransferIn && $movement->paired_movement_id !== null => StockMovement::query()->findOrFail($movement->paired_movement_id)->total_cost,
+                    default => $old,
+                };
 
                 $state = AverageCost::in($state, $quantity, $total);
                 $movement->unit_cost = (string) AverageCost::unitCost($quantity, $total);
             } else {
                 $quantity = Decimal::qty((string) $movement->qty_out);
-                $unitCost = $state->avgCost;
-                [$total, $state] = AverageCost::out($state, $quantity);
-                $movement->unit_cost = (string) $unitCost;
+
+                if ($movement->reversed_movement_id !== null) {
+                    $total = $this->mirrored($movement);
+                    $state = AverageCost::outAt($state, $quantity, $total);
+                    $movement->unit_cost = (string) AverageCost::unitCost($quantity, $total);
+                } else {
+                    $unitCost = $state->avgCost;
+                    [$total, $state] = AverageCost::out($state, $quantity);
+                    $movement->unit_cost = (string) $unitCost;
+                }
 
                 if (! $total->isEqualTo($old)) {
                     $previous = $deltas[$movement->id]['delta'] ?? Money::zero();
@@ -134,6 +143,13 @@ final class AverageCostRecalculator
                         }
                     }
                 }
+            }
+
+            // Pembalik void barang keluar (masuk kembali) mengikuti biaya baru mutasi aslinya: selisihnya ikut dijurnal
+            // sehingga koreksi dokumen yang di-void saling meniadakan (D-090).
+            if ($movement->isIncoming() && $movement->reversed_movement_id !== null && ! $total->isEqualTo($old)) {
+                $previous = $deltas[$movement->id]['delta'] ?? Money::zero();
+                $deltas[$movement->id] = ['movement' => $movement, 'delta' => $previous->plus($total->minus($old))];
             }
 
             $movement->total_cost = $total;
@@ -153,6 +169,14 @@ final class AverageCostRecalculator
         ])->save();
 
         return $cascade;
+    }
+
+    /**
+     * Mutasi pembalik void bernilai sama dengan mutasi aslinya (yang sudah dihitung ulang lebih dulu karena urut tanggal, id).
+     */
+    private function mirrored(StockMovement $movement): Money
+    {
+        return StockMovement::query()->findOrFail($movement->reversed_movement_id)->total_cost;
     }
 
     /**
