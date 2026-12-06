@@ -12,6 +12,8 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Inventory\InventorySettings;
 use App\Filament\Pages\Inventory\StockBalances;
 use App\Filament\Pages\Inventory\StockCard;
+use App\Filament\Pages\Purchasing\PayableAging;
+use App\Filament\Pages\Purchasing\PayableCard;
 use App\Filament\Pages\Reports\GeneralJournal;
 use App\Filament\Pages\Reports\GeneralLedger;
 use App\Filament\Pages\Reports\TrialBalance;
@@ -101,6 +103,8 @@ class AppPanelProvider extends PanelProvider
                 InventorySettings::class,
                 ReceivableCard::class,
                 ReceivableAging::class,
+                PayableCard::class,
+                PayableAging::class,
                 SalesSettings::class,
             ])
             ->widgets([

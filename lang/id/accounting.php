@@ -78,6 +78,7 @@ return [
         'current_year_earnings' => 'Laba tahun berjalan',
         'opening_balance_equity' => 'Saldo awal ekuitas',
         'bank_charges' => 'Beban administrasi bank',
+        'purchase_expense' => 'Beban pembelian (non-stok/jasa)',
     ],
 
     'account' => [

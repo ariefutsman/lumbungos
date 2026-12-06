@@ -16,6 +16,8 @@ enum StockMovementType: string
     case TransferOut = 'transfer_out';
     case Sale = 'sale';
     case SalesReturn = 'sales_return';
+    case Purchase = 'purchase';
+    case PurchaseReturn = 'purchase_return';
 
     public function label(): string
     {

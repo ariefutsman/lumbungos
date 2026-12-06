@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Models;
 
 use App\Domain\CashBank\Models\CashBankAccount;
+use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Concerns\IsSalesDocument;
 use App\Domain\Sales\Enums\PaymentType;
 use App\Domain\Sales\Enums\SalesDocumentStatus;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Penerimaan pembayaran pelanggan (RCV, PRD 7.2). Pembayaran ke supplier (`pay`) di Fase 6.
+ * Penerimaan pembayaran pelanggan (RCV, PRD 7.2). Pembayaran ke supplier (PAY, PRD 7.3) memakai tabel yang sama dengan `type = pay` dan `supplier_id`.
  *
  * @property int $id
  * @property PaymentType $type
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $date
  * @property int $branch_id
  * @property int|null $customer_id
+ * @property int|null $supplier_id
  * @property int $cash_bank_account_id
  * @property Money $amount
  * @property Money $withholding_total
@@ -48,6 +50,7 @@ class Payment extends Model
         'date',
         'branch_id',
         'customer_id',
+        'supplier_id',
         'cash_bank_account_id',
         'amount',
         'reference',
@@ -87,6 +90,31 @@ class Payment extends Model
     public function cashBankAccount(): BelongsTo
     {
         return $this->belongsTo(CashBankAccount::class)->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class)->withTrashed();
+    }
+
+    /**
+     * Mitra pembayaran: pelanggan (penerimaan) atau supplier (pembayaran).
+     */
+    public function partner(): Customer|Supplier|null
+    {
+        return $this->type === PaymentType::Pay ? $this->supplier : $this->customer;
+    }
+
+    /**
+     * @param  Builder<Payment>  $query
+     */
+    #[Scope]
+    protected function supplierPayments(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('type'), PaymentType::Pay->value);
     }
 
     /**

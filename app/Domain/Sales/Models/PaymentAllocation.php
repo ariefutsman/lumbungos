@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Sales\Models;
 
 use App\Domain\Accounting\Models\Journal;
+use App\Domain\Purchasing\Models\PurchaseReturn;
 use App\Domain\Sales\Enums\AllocationKind;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Support\Money\Money;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property int $id
  * @property int|null $payment_id
  * @property int|null $sales_return_id
+ * @property int|null $purchase_return_id
  * @property AllocationKind $kind
  * @property string $invoice_type
  * @property int $invoice_id
@@ -37,6 +39,7 @@ class PaymentAllocation extends Model
     protected $fillable = [
         'payment_id',
         'sales_return_id',
+        'purchase_return_id',
         'kind',
         'invoice_type',
         'invoice_id',
@@ -81,6 +84,14 @@ class PaymentAllocation extends Model
     public function salesReturn(): BelongsTo
     {
         return $this->belongsTo(SalesReturn::class);
+    }
+
+    /**
+     * @return BelongsTo<PurchaseReturn, $this>
+     */
+    public function purchaseReturn(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseReturn::class);
     }
 
     /**

@@ -20,7 +20,7 @@
             </header>
 
             <div class="lumbung-report-wrap">
-                <table class="lumbung-report">
+                <table class="lumbung-report lumbung-report-compact">
                     <thead>
                         <tr>
                             <th>{{ __('inventory.fields.date') }}</th>

@@ -41,7 +41,7 @@ class AccountMappings extends Page
      */
     private const GROUPS = [
         'sales' => [Key::SalesRevenue, Key::SalesReturn, Key::SalesDiscount, Key::AccountsReceivable, Key::CustomerDeposit],
-        'purchasing' => [Key::AccountsPayable, Key::SupplierDeposit],
+        'purchasing' => [Key::AccountsPayable, Key::SupplierDeposit, Key::PurchaseExpense],
         'inventory' => [Key::Inventory, Key::Cogs, Key::InventoryAdjustment],
         'tax' => [Key::VatIn, Key::VatOut, Key::Pph21Payable, Key::Pph23Payable, Key::Pph42Payable, Key::PphFinalUmkmPayable, Key::PrepaidTaxPph23],
         'equity' => [Key::RetainedEarnings, Key::CurrentYearEarnings, Key::OpeningBalanceEquity],

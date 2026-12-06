@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Accounting\Enums;
 
 /**
- * Kunci akun default per perusahaan (PRD 6.3).
+ * Kunci akun default per perusahaan (PRD 6.3). `purchase_expense` tambahan Fase 6 (D-071).
  */
 enum AccountMappingKey: string
 {
@@ -30,6 +30,7 @@ enum AccountMappingKey: string
     case CurrentYearEarnings = 'current_year_earnings';
     case OpeningBalanceEquity = 'opening_balance_equity';
     case BankCharges = 'bank_charges';
+    case PurchaseExpense = 'purchase_expense';
 
     public function label(): string
     {
@@ -63,6 +64,7 @@ enum AccountMappingKey: string
             self::CurrentYearEarnings => '3-4000',
             self::OpeningBalanceEquity => '3-9000',
             self::BankCharges => '6-6000',
+            self::PurchaseExpense => '6-9000',
         };
     }
 
@@ -81,6 +83,7 @@ enum AccountMappingKey: string
             self::Cogs, self::InventoryAdjustment => [AccountType::Cogs, AccountType::Expense],
             self::RetainedEarnings, self::CurrentYearEarnings, self::OpeningBalanceEquity => [AccountType::Equity],
             self::BankCharges => [AccountType::Expense, AccountType::OtherExpense],
+            self::PurchaseExpense => [AccountType::Expense, AccountType::OtherExpense, AccountType::Cogs],
         };
     }
 }

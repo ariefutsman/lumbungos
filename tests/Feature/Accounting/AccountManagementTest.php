@@ -116,10 +116,10 @@ it('menolak menonaktifkan akun yang dipakai sebagai akun default', function () {
 
 describe('hapus akun', function () {
     it('boleh untuk akun biasa tanpa transaksi (soft delete)', function () {
-        app(DeleteAccountAction::class)->execute(account('6-9000'));
+        app(DeleteAccountAction::class)->execute(account('6-4000'));
 
-        expect(Account::query()->where('code', '6-9000')->exists())->toBeFalse()
-            ->and(Account::withTrashed()->where('code', '6-9000')->exists())->toBeTrue();
+        expect(Account::query()->where('code', '6-4000')->exists())->toBeFalse()
+            ->and(Account::withTrashed()->where('code', '6-4000')->exists())->toBeTrue();
     });
 
     it('menolak akun sistem, akun bertransaksi, dan akun yang punya anak', function (string $code, string $message) {
@@ -134,9 +134,9 @@ describe('hapus akun', function () {
     ]);
 
     it('membebaskan kodenya untuk dipakai lagi', function () {
-        app(DeleteAccountAction::class)->execute(account('6-9000'));
+        app(DeleteAccountAction::class)->execute(account('6-4000'));
 
-        $account = $this->save->execute(['code' => '6-9000', 'name' => 'Beban Lain (baru)', 'type' => 'expense', 'parent_id' => account('6')->id]);
+        $account = $this->save->execute(['code' => '6-4000', 'name' => 'Beban Transportasi (baru)', 'type' => 'expense', 'parent_id' => account('6')->id]);
 
         expect($account->exists)->toBeTrue();
     });

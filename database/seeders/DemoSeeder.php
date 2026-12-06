@@ -22,7 +22,14 @@ use App\Domain\Inventory\Models\Product;
 use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Purchasing\Actions\PostPurchaseInvoiceAction;
+use App\Domain\Purchasing\Actions\PostPurchaseReturnAction;
+use App\Domain\Purchasing\Actions\PostSupplierPaymentAction;
+use App\Domain\Purchasing\Actions\SavePurchaseInvoiceAction;
+use App\Domain\Purchasing\Actions\SavePurchaseReturnAction;
 use App\Domain\Purchasing\Actions\SaveSupplierAction;
+use App\Domain\Purchasing\Actions\SaveSupplierPaymentAction;
+use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Actions\PostReceiptAction;
 use App\Domain\Sales\Actions\PostSalesInvoiceAction;
 use App\Domain\Sales\Actions\PostSalesReturnAction;
@@ -55,7 +62,7 @@ use Illuminate\Database\Seeder;
  *
  * "Toko Maju Jaya" berisi saldo awal, beberapa jurnal umum contoh (posted dan draft), serta master data
  * contoh: pelanggan, supplier, kategori, produk dengan konversi satuan, dan rekening bank BCA, serta persediaan
- * (saldo awal stok, transfer ke Bandung, penyesuaian, draft opname).
+ * (saldo awal stok, transfer ke Bandung, penyesuaian, draft opname), penjualan, dan pembelian.
  */
 class DemoSeeder extends Seeder
 {
@@ -110,6 +117,7 @@ class DemoSeeder extends Seeder
             $this->seedMasterData($bandung);
             $this->seedInventory($owner);
             $this->seedSales($owner);
+            $this->seedPurchases($owner);
         });
     }
 
@@ -309,6 +317,87 @@ class DemoSeeder extends Seeder
             'vat_rate_id' => $rate('PPN12'),
             'notes' => 'Menunggu konfirmasi pelanggan',
             'lines' => [['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '2', 'unit_price' => '210000']],
+        ]);
+    }
+
+    /**
+     * Pembelian demo: saldo awal utang, faktur kredit PKP dengan ongkir, faktur supplier non-PKP, pembayaran sebagian, retur, draft.
+     */
+    private function seedPurchases(User $owner): void
+    {
+        $supplier = fn (string $code): int => (int) Supplier::query()->where('code', $code)->value('id');
+        $product = fn (string $sku): Product => Product::query()->where('sku', $sku)->firstOrFail();
+        $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
+        $rate = fn (string $code): int => (int) TaxRate::query()->where('code', $code)->value('id');
+        $today = app(PeriodService::class)->today();
+        $day = fn (int $day): string => min($today->startOfMonth()->addDays($day - 1), $today)->toDateString();
+        $main = (int) Warehouse::query()->orderBy('id')->value('id');
+        $mandiri = (int) CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', '1-1201'))->value('id');
+        $branch = (int) Warehouse::query()->whereKey($main)->value('branch_id');
+        $save = app(SavePurchaseInvoiceAction::class);
+        $post = app(PostPurchaseInvoiceAction::class);
+
+        $post->execute($owner, $save->execute($owner, [
+            'kind' => 'opening',
+            'date' => $today->startOfMonth()->toDateString(),
+            'supplier_id' => $supplier('S-0002'),
+            'branch_id' => $branch,
+            'reference' => 'Nota UD-0098',
+            'opening_amount' => '800000',
+        ]));
+
+        $credit = $post->execute($owner, $save->execute($owner, [
+            'kind' => 'credit',
+            'date' => $day(10),
+            'supplier_id' => $supplier('S-0001'),
+            'warehouse_id' => $main,
+            'reference' => 'TM/INV/2026/0412',
+            'vat_rate_id' => $rate('PPN12'),
+            'tax_invoice_number' => '010.000-26.00004412',
+            'tax_invoice_date' => $day(10),
+            'additional_cost' => '25000',
+            'lines' => [
+                ['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '5', 'unit_price' => '192000'],
+                ['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('PCS'), 'quantity' => '20', 'unit_price' => '70500', 'discount_percent' => '2'],
+            ],
+        ]));
+
+        $post->execute($owner, $save->execute($owner, [
+            'kind' => 'credit',
+            'date' => $day(10),
+            'supplier_id' => $supplier('S-0002'),
+            'warehouse_id' => $main,
+            'reference' => 'Nota UD-0131',
+            'lines' => [['product_id' => $product('AIR-600')->id, 'unit_id' => $unit('BOX'), 'quantity' => '10', 'unit_price' => '68000']],
+        ]));
+
+        $payment = app(SaveSupplierPaymentAction::class)->execute($owner, [
+            'date' => $day(11),
+            'branch_id' => $branch,
+            'supplier_id' => $supplier('S-0001'),
+            'cash_bank_account_id' => $mandiri,
+            'amount' => '1500000',
+            'reference' => 'Transfer Mandiri',
+            'allocations' => [['purchase_invoice_id' => $credit->id, 'amount' => '1500000']],
+        ]);
+        app(PostSupplierPaymentAction::class)->execute($owner, $payment);
+
+        $return = app(SavePurchaseReturnAction::class)->execute($owner, [
+            'purchase_invoice_id' => $credit->id,
+            'date' => $day(11),
+            'notes' => 'Kemasan penyok',
+            'lines' => [['purchase_invoice_line_id' => $credit->lines()->orderBy('line_no')->value('id'), 'quantity' => '1']],
+        ]);
+        app(PostPurchaseReturnAction::class)->execute($owner, $return);
+
+        $save->execute($owner, [
+            'kind' => 'credit',
+            'date' => $day(12),
+            'supplier_id' => $supplier('S-0001'),
+            'warehouse_id' => $main,
+            'vat_rate_id' => $rate('PPN12'),
+            'notes' => 'Menunggu faktur pajak supplier',
+            'lines' => [['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('BOX'), 'quantity' => '10', 'unit_price' => '282000']],
         ]);
     }
 

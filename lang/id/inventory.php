@@ -15,6 +15,8 @@ return [
         'transfer_out' => 'Transfer keluar',
         'sale' => 'Penjualan',
         'sales_return' => 'Retur penjualan',
+        'purchase' => 'Pembelian',
+        'purchase_return' => 'Retur pembelian',
     ],
 
     'status' => [

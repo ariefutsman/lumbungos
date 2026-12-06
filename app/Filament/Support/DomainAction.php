@@ -6,6 +6,7 @@ namespace App\Filament\Support;
 
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Inventory\Exceptions\InventoryException;
+use App\Domain\Purchasing\Exceptions\PurchasingException;
 use App\Domain\Sales\Exceptions\SalesException;
 use App\Domain\Shared\Exceptions\MasterDataException;
 use App\Domain\Tax\Exceptions\TaxException;
@@ -33,7 +34,7 @@ final class DomainAction
     {
         try {
             return $callback();
-        } catch (AccountingException|InventoryException|SalesException|MasterDataException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
+        } catch (AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()
                 ->title($exception->getMessage())

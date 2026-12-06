@@ -240,11 +240,53 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Font Inter di PDF (D-067).
 - Pemeriksaan "sudah dipakai transaksi" sebelum menghapus pelanggan/produk → bersama Fase 6–7.
 
+## Fase 6 — Pembelian & Utang ✅ Selesai (6 Des 2026)
+
+### Selesai
+- **Database:**
+  - `purchase_invoices` (+ lines): jenis kredit/saldo awal, DPP, PPN (termasuk kapitalisasi), PPh, biaya tambahan, total, utang, dibayar/diretur/sisa, status bayar.
+  - `purchase_returns` (+ lines). `payments` dan `payment_allocations` diperluas untuk pembayaran supplier (`supplier_id`, `purchase_invoice_id`, `purchase_return_id`).
+  - Pemetaan akun baru `purchase_expense` (bawaan 6-9000, kini akun sistem).
+  - Jenis mutasi stok `purchase` dan `purchase_return`. Migration bisa di-rollback.
+- **Domain** (`app/Domain/Purchasing`):
+  - `PurchaseInvoiceCalculator` (PPN hanya supplier PKP, kapitalisasi PPN bila perusahaan non-PKP, PPh baris jasa, alokasi biaya tambahan), `PurchaseReturnCalculator`.
+  - `PurchaseAccounts` (D-070, D-071), `PayableService` (status bayar, sisa utang, kartu utang dari buku besar, faktur terbuka per tanggal, umur utang), `PurchaseDocumentRules`.
+  - Action: simpan/posting faktur (kredit, saldo awal), retur, pembayaran supplier, alokasi uang muka, hapus draft.
+  - Posting faktur memperbarui biaya rata-rata dan harga beli terakhir. Faktur bertanggal mundur memicu hitung ulang HPP.
+- **UI Filament (grup Pembelian):**
+  - Faktur Pembelian: total & pajak live, harga bawaan dari harga beli terakhir, tombol Bayar dan Buat retur.
+  - Pembayaran Supplier: tombol "Isi faktur terbuka", ringkasan uang muka, aksi Alokasikan uang muka.
+  - Retur Pembelian: pilih faktur asal, qty per baris (baris jasa tidak ditampilkan).
+  - Saldo Awal Utang, Kartu Utang, Umur Utang.
+  - Kartu Stok kini menautkan dokumen pembelian; tabelnya memakai tata letak ringkas agar nilai bersen tidak terpotong.
+- **Policy:** `PurchaseDocumentPolicy` untuk faktur, retur, dan pembayaran supplier (D-076, D-078).
+- **Data demo:** saldo awal utang supplier S-0002; faktur dari supplier PKP (PPN + ongkir, 2 baris); faktur dari supplier non-PKP; pembayaran 1.500.000 via Mandiri; retur 1 box; satu draft faktur.
+- **Test:** 663 test lulus (2.080 asersi) di PostgreSQL (paralel 4 proses); Pint bersih.
+
+### Acceptance Criteria Fase 6
+| AC | Status | Bukti |
+|---|---|---|
+| Jurnal sesuai PRD 7.3 | ✅ | `PurchasePostingTest.php`: faktur barang (D Persediaan, D PPN Masukan / K Utang), PPN dikapitalisasi, supplier non-PKP, biaya tambahan teralokasi + beban kategori, PPh 23 baris jasa (K Utang PPh 23), saldo awal utang. `PayablesTest.php`: retur (D Utang / K PPN Masukan, K Persediaan, selisih 5-2000), retur atas faktur lunas → uang muka, retur non-stok, pembayaran multi-faktur + uang muka, alokasi uang muka |
+| Biaya rata-rata ter-update | ✅ | skenario 15.2: avg 11.000, HPP 55.000; faktur bertanggal mundur → koreksi HPP 7.500 lewat hitung ulang |
+| Aging utang benar | ✅ | kartu utang dari buku besar (saldo berjalan, supplier lain tidak ikut); umur utang per tanggal di kolom yang tepat |
+| Skenario PRD 15.1 (sisi pembelian) | ✅ | beli 10 @10.000 + PPN → PPN Masukan 11.000; jual 4 @15.000 → PPN Keluaran 6.600 |
+| Skenario PRD 15.2 | ✅ | dua pembelian harga berbeda → rata-rata 11.000, HPP penjualan 5 unit 55.000 |
+| Skenario PRD 15.9 | ✅ | `PurchasingAccessTest.php`: user perusahaan lain → 404; kasir → 403 |
+| Tambahan | ✅ | harga beli terakhir, validasi, matriks hak akses, alur UI Livewire (`PurchasingUiTest.php`) |
+| `php artisan test` hijau & Pint bersih | ✅ | 663 lulus; Pint passed |
+
+### Belum / ditunda
+- Void faktur/pembayaran/retur pembelian → Fase 8.
+- Pengembalian uang tunai dari supplier atas uang muka/retur → Fase 7.
+- Ekspor kartu & umur utang → Fase 11.
+- Pemeriksaan "sudah dipakai transaksi" sebelum menghapus supplier/produk → Fase 7.
+
 ## Langkah berikutnya
-Fase 6 — Pembelian & Utang (PRD Bagian 14).
+Fase 7 — Kas & Bank (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.
 - PostgreSQL lokal: server EDB 17 di `127.0.0.1:5432`.
 - Setelah mengubah CSS tema: `npm run build` (atau `npm run dev`).
+- Test paralel: `max_locks_per_transaction` PostgreSQL lokal masih 64. Dengan proses bawaan (banyak) bisa muncul `out of shared memory` saat refresh database test, jadi jalankan `php artisan test --parallel --processes=4`, atau naikkan `max_locks_per_transaction` (mis. 256) lalu restart PostgreSQL.
 - Hitung ulang biaya rata-rata berjalan di antrean. Di lokal pakai `QUEUE_CONNECTION=sync`, atau jalankan `php artisan queue:work`.

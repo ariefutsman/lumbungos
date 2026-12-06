@@ -403,3 +403,65 @@ Format: tanggal · fase · keputusan · alasan.
 ### D-068 · Data demo penjualan
 - Toko Maju Jaya di data demo diset **PKP** agar PPN terlihat di faktur demo. Ini hanya data demo, bukan aturan.
 - **Status:** keputusan teknis, disetujui pemilik proyek.
+
+### D-069 · Lingkup dokumen pembelian
+- Tidak ada Purchase Order dan tidak ada faktur pembelian tunai. Pembelian tunai dicatat sebagai faktur pembelian (BILL) lalu pembayaran (PAY) di hari yang sama.
+- Enum status dokumen (`SalesDocumentStatus`) dan status bayar (`PaymentStatus`) dari penjualan dipakai juga di pembelian.
+- **Status:** disetujui pemilik proyek.
+
+### D-070 · Jurnal faktur pembelian
+- (D) Persediaan atau Beban = DPP + biaya tambahan (+ PPN bila dikapitalisasi).
+- (D) PPN Masukan.
+- (K) Utang PPh (partner = supplier).
+- (K) Utang Usaha = total − PPh (partner = supplier).
+- Kartu utang dibaca dari buku besar (akun utang + partner supplier).
+- **Status:** disetujui pemilik proyek.
+
+### D-071 · Akun beban pembelian non-stok
+- Urutan pencarian akun: akun beban produk → `expense_account_id` kategori → pemetaan baru `purchase_expense` (bawaan 6-9000 Beban Lain-lain, bisa diubah di Pemetaan Akun).
+- Akibatnya 6-9000 kini menjadi akun sistem (`is_system`) dan tidak bisa dihapus.
+- **Status:** disetujui pemilik proyek.
+
+### D-072 · PPN pembelian
+- PPN Masukan hanya bila supplier PKP. Bila perusahaan non-PKP, PPN dikapitalisasi ke nilai perolehan barang/beban (`vat_capitalized`), bukan ke PPN Masukan.
+- Harga termasuk/tidak termasuk PPN bawaan dari pengaturan pajak, bisa diubah per faktur. Nomor faktur pajak supplier diisi manual.
+- PPh dipotong hanya untuk baris jasa (tarif PPh 23/PPh 4(2)), dicatat sebagai utang PPh.
+- **Status:** disetujui pemilik proyek.
+
+### D-073 · Biaya tambahan (ongkir)
+- Dialokasikan proporsional terhadap DPP baris. Sisa pembulatan masuk ke baris dengan DPP terbesar.
+- Tidak dikenai PPN maupun PPh.
+- **Status:** disetujui pemilik proyek.
+
+### D-074 · Harga beli terakhir
+- Harga bawaan di form = `last_purchase_price` × rasio satuan.
+- Saat posting, `last_purchase_price` = DPP baris / qty dasar.
+- Faktur bertanggal mundur tidak menimpa harga bila sudah ada faktur posted yang lebih baru.
+- **Status:** disetujui pemilik proyek.
+
+### D-075 · Retur pembelian
+- Wajib merujuk faktur asal. Hanya barang; baris jasa ditolak.
+- Stok keluar dengan biaya rata-rata saat itu.
+- Jurnal: (D) Utang sampai sebesar sisa utang faktur, kelebihannya ke (D) Uang Muka Pembelian 1-1600; (K) PPN Masukan (kecuali dikapitalisasi); (K) Persediaan sebesar biaya rata-rata; selisih ke 5-2000 Selisih Persediaan.
+- Baris non-stok: kredit akun beban baris asal.
+- Biaya tambahan tidak dikembalikan.
+- Gudang retur harus milik cabang faktur.
+- **Status:** disetujui pemilik proyek.
+
+### D-076 · Saldo awal utang
+- Per faktur lama: jenis faktur `opening`, jurnal (D) 3-9000 Saldo Awal Ekuitas / (K) Utang Usaha.
+- Hanya Owner & Akuntan (butuh hak jurnal), sama seperti D-062.
+- **Status:** disetujui pemilik proyek.
+
+### D-077 · Pembayaran supplier & uang muka
+- Satu pembayaran bisa untuk banyak faktur dan sebagian. Kelebihan bayar menjadi uang muka pembelian (1-1600).
+- Aksi "Alokasikan uang muka" (dari pembayaran atau retur): (D) Utang / (K) Uang Muka Pembelian.
+- Akun kas/bank harus akun bersama atau milik cabang yang sama.
+- Status bayar disimpan; lewat tempo dihitung saat tampil. Umur utang dihitung per tanggal.
+- **Status:** disetujui pemilik proyek.
+
+### D-078 · Model & hak akses pembelian
+- `SupplierPayment` adalah subclass `Payment` (tabel `payments`) dengan global scope `type = pay`, agar `PurchaseDocumentPolicy` berlaku terpisah dari penerimaan penjualan.
+- `purchase.*`: Owner, Admin, Akuntan, dibatasi cabang. Kasir tidak punya akses pembelian.
+- Faktur pembelian tidak punya PDF.
+- **Status:** disetujui pemilik proyek.
