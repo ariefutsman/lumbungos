@@ -8,6 +8,10 @@ use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\DocumentNumberFormat;
 use App\Domain\Accounting\Models\Journal;
 use App\Domain\CashBank\Models\CashBankAccount;
+use App\Domain\CashBank\Models\CashIn;
+use App\Domain\CashBank\Models\CashOut;
+use App\Domain\CashBank\Models\CashTransaction;
+use App\Domain\CashBank\Models\CashTransfer;
 use App\Domain\Inventory\Models\Product;
 use App\Domain\Inventory\Models\ProductCategory;
 use App\Domain\Inventory\Models\StockAdjustment;
@@ -38,6 +42,7 @@ use App\Models\User;
 use App\Policies\AccountPolicy;
 use App\Policies\BranchPolicy;
 use App\Policies\CashBankAccountPolicy;
+use App\Policies\CashDocumentPolicy;
 use App\Policies\CompanyMemberPolicy;
 use App\Policies\CompanyPolicy;
 use App\Policies\CustomerPolicy;
@@ -100,6 +105,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(PurchaseInvoice::class, PurchaseDocumentPolicy::class);
         Gate::policy(PurchaseReturn::class, PurchaseDocumentPolicy::class);
         Gate::policy(SupplierPayment::class, PurchaseDocumentPolicy::class);
+        Gate::policy(CashTransaction::class, CashDocumentPolicy::class);
+        Gate::policy(CashIn::class, CashDocumentPolicy::class);
+        Gate::policy(CashOut::class, CashDocumentPolicy::class);
+        Gate::policy(CashTransfer::class, CashDocumentPolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
 

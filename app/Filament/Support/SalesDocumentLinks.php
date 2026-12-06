@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Domain\CashBank\Models\CashIn;
+use App\Domain\CashBank\Models\CashOut;
+use App\Domain\CashBank\Models\CashTransfer;
 use App\Domain\Purchasing\Enums\PurchaseInvoiceKind;
 use App\Domain\Purchasing\Models\PurchaseInvoice;
 use App\Domain\Purchasing\Models\PurchaseReturn;
@@ -12,6 +15,9 @@ use App\Domain\Sales\Enums\SalesInvoiceKind;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Sales\Models\SalesInvoice;
 use App\Domain\Sales\Models\SalesReturn;
+use App\Filament\Resources\CashIns\CashInResource;
+use App\Filament\Resources\CashOuts\CashOutResource;
+use App\Filament\Resources\CashTransfers\CashTransferResource;
 use App\Filament\Resources\OpeningPayables\OpeningPayableResource;
 use App\Filament\Resources\OpeningReceivables\OpeningReceivableResource;
 use App\Filament\Resources\PurchaseInvoices\PurchaseInvoiceResource;
@@ -42,6 +48,9 @@ final class SalesDocumentLinks
             // SupplierPayment turunan Payment, jadi diperiksa lebih dulu.
             $source instanceof SupplierPayment => SupplierPaymentResource::getUrl('view', ['record' => $source]),
             $source instanceof Payment => ReceiptResource::getUrl('view', ['record' => $source]),
+            $source instanceof CashIn => CashInResource::getUrl('view', ['record' => $source]),
+            $source instanceof CashOut => CashOutResource::getUrl('view', ['record' => $source]),
+            $source instanceof CashTransfer => CashTransferResource::getUrl('view', ['record' => $source]),
             default => null,
         };
     }

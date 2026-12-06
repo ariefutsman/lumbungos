@@ -89,6 +89,7 @@ return [
         'rate_invalid' => 'Tarif harus antara 0 dan 100 persen.',
         'multiplier_invalid' => 'Pengali DPP harus bilangan bulat 1–1000.',
         'validity_invalid' => 'Tanggal berlaku sampai tidak boleh sebelum tanggal berlaku mulai.',
+        'rate_in_use' => 'Tarif ini sudah dipakai transaksi. Nonaktifkan atau isi tanggal berlaku sampai bila tidak dipakai lagi.',
         'default_vat_rate_locked' => 'Tarif ini adalah tarif PPN default. Ganti dulu tarif default di Pengaturan Pajak.',
         'default_vat_rate_invalid' => 'Tarif PPN default harus tarif PPN yang aktif.',
         'default_vat_rate_required' => 'Perusahaan PKP wajib memilih tarif PPN default.',

@@ -184,6 +184,10 @@ return [
         'bank_name_required' => 'Nama bank wajib diisi untuk rekening bank.',
         'cash_bank_account_invalid' => 'Pilih akun kas/bank detail yang aktif.',
         'cash_bank_account_linked' => 'Akun ini sudah punya detail rekening.',
+        'customer_in_use' => 'Pelanggan ini sudah dipakai transaksi. Nonaktifkan saja bila tidak dipakai lagi.',
+        'supplier_in_use' => 'Supplier ini sudah dipakai transaksi. Nonaktifkan saja bila tidak dipakai lagi.',
+        'product_in_use' => 'Produk ini sudah dipakai transaksi atau mutasi stok. Nonaktifkan saja bila tidak dipakai lagi.',
+        'cash_bank_in_use' => 'Rekening ini sudah dipakai transaksi. Nonaktifkan akunnya di Bagan Akun bila rekening ditutup.',
     ],
 
 ];

@@ -8,6 +8,7 @@ use App\Domain\Sales\Actions\PostReceiptAction;
 use App\Filament\Resources\Concerns\SalesDocumentActions;
 use App\Filament\Resources\Receipts\ReceiptResource;
 use App\Filament\Support\ApplyDepositAction;
+use App\Filament\Support\RefundDepositAction;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
 
@@ -27,6 +28,6 @@ class ViewReceipt extends ViewRecord
      */
     protected function extraHeaderActions(): array
     {
-        return [ApplyDepositAction::make()];
+        return [ApplyDepositAction::make(), RefundDepositAction::make()];
     }
 }

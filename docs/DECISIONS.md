@@ -465,3 +465,53 @@ Format: tanggal · fase · keputusan · alasan.
 - `purchase.*`: Owner, Admin, Akuntan, dibatasi cabang. Kasir tidak punya akses pembelian.
 - Faktur pembelian tidak punya PDF.
 - **Status:** disetujui pemilik proyek.
+
+### D-079 · Tabel & alur transaksi kas
+- Satu tabel `cash_transactions` (jenis `in`/`out`/`transfer`) plus `cash_transaction_lines`, sesuai PRD 13. Model `CashIn`, `CashOut`, dan `CashTransfer` adalah subclass dengan global scope `type`, sehingga resource dan policy terpisah per jenis.
+- Penomoran CI/CO/TRF per cabang header (transfer: cabang asal).
+- Alur draft → posting. Draft boleh diubah/dihapus; dokumen posted final. Void → Fase 8.
+- Saat posting, pajak kas keluar dihitung ulang dengan tarif yang berlaku pada tanggal transaksi; rincian pajak disimpan di `document_taxes`.
+- **Status:** disetujui pemilik proyek.
+
+### D-080 · Kas masuk
+- Jurnal: (D) Kas/Bank = total, (K) akun per baris.
+- Header: tanggal, cabang, rekening, pelanggan (opsional), "diterima dari" (teks bebas), referensi, catatan.
+- Kas masuk **tanpa pajak**. Penjualan kena PPN tetap lewat faktur penjualan.
+- **Status:** disetujui pemilik proyek.
+
+### D-081 · Kas keluar dengan pajak
+- Jurnal: (D) akun per baris = DPP (+ PPN bila dikapitalisasi), (D) PPN Masukan, (K) Utang PPh, (K) Kas/Bank = DPP + PPN − PPh.
+- PPN mengikuti aturan faktur pembelian (D-072): hanya bila supplier PKP; bila perusahaan non-PKP, PPN dibebankan ke akun baris. Termasuk/tidak termasuk PPN bawaan dari pengaturan pajak.
+- PPh dipotong per dokumen dari baris yang dicentang "PPh". Tarif yang bisa dipilih: PPh 23, PPh 4(2), dan **PPh 21 sebagai tarif tetap** dari `tax_rates`, tanpa perhitungan progresif. Tarif PPh 21 tidak ada di tarif bawaan PRD 9.2; perusahaan menambahkannya sendiri di Tarif Pajak.
+- Supplier wajib diisi bila ada PPN atau PPh (untuk laporan pajak & bukti potong). Baris jurnal PPN dan PPh membawa partner = supplier.
+- **Status:** disetujui pemilik proyek, termasuk PPh 21 tarif tetap.
+
+### D-082 · Akun yang boleh dipakai di baris kas masuk/keluar
+- Akun detail aktif, kecuali: akun kas/bank (pakai Transfer); Piutang, Utang Usaha, Persediaan beserta override di pelanggan/kategori/produk; Uang Muka Pelanggan & Uang Muka Pembelian (lewat pengembalian uang muka, D-085); Laba Tahun Berjalan.
+- Diperiksa di domain (`CashAccounts`) dan disaring di pilihan form.
+- **Status:** disetujui pemilik proyek.
+
+### D-083 · Cabang & hak akses kas
+- `cash.view/create/post`: Owner, Admin, Akuntan, Kasir (PRD 5).
+- Rekening harus rekening bersama atau milik cabang dokumen (konsisten dengan D-041/D-077). User yang dibatasi cabang hanya memakai cabangnya.
+- Lihat dokumen: cukup salah satu cabang dokumen (transfer antar cabang terlihat di cabang tujuan). Ubah/hapus/posting: user harus mengakses **semua** cabang dokumen. Jadi kasir boleh transfer bila asal dan tujuan sama-sama cabangnya.
+- Periode tertutup ditolak.
+- **Status:** disetujui pemilik proyek.
+
+### D-084 · Transfer kas/bank
+- Jurnal: (D) rekening tujuan [cabang tujuan] / (K) rekening asal [cabang asal]. Biaya admin opsional: (D) Beban Administrasi Bank (`bank_charges`, 6-6000) / (K) rekening asal, di cabang asal.
+- Transfer antar cabang tidak memakai akun antar-cabang (pola sama dengan transfer stok, D-047); setiap baris jurnal membawa cabangnya sendiri.
+- Rekening asal ≠ tujuan. Cabang tujuan kosong = cabang asal.
+- **Status:** disetujui pemilik proyek.
+
+### D-085 · Pengembalian uang muka secara tunai
+- Uang muka pelanggan (sisa penerimaan atau retur penjualan) → **kas keluar (CO)**: (D) Uang Muka Pelanggan 2-1700 / (K) Kas/Bank.
+- Uang muka pembelian (sisa pembayaran supplier atau retur pembelian) → **kas masuk (CI)**: (D) Kas/Bank / (K) Uang Muka Pembelian 1-1600.
+- Aksi "Kembalikan uang muka" di halaman dokumen sumber, langsung diposting, merujuk dokumen sumber (`source`). Nilai ≤ sisa uang muka; tanggal ≥ tanggal sumber; rekening cabang sumber atau bersama. Sisa uang muka sumber berkurang.
+- Butuh `cash.create` + `cash.post` dan akses lihat dokumen sumber.
+- **Status:** disetujui pemilik proyek.
+
+### D-086 · Data master yang sudah dipakai transaksi
+- Pelanggan, supplier, produk, tarif pajak, dan rekening kas/bank tidak bisa dihapus bila sudah dirujuk dokumen (draft maupun posted), baris jurnal (partner), atau mutasi stok (`MasterUsageService`). Cukup dinonaktifkan.
+- Tombol hapus tarif pajak disembunyikan bila tarif sudah dipakai.
+- **Status:** disetujui pemilik proyek.

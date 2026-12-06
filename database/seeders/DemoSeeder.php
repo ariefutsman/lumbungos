@@ -8,7 +8,10 @@ use App\Domain\Accounting\Actions\CreateManualJournalAction;
 use App\Domain\Accounting\Actions\PostJournalAction;
 use App\Domain\Accounting\Actions\SaveOpeningBalancesAction;
 use App\Domain\Accounting\Models\Account;
+use App\Domain\CashBank\Actions\PostCashTransactionAction;
 use App\Domain\CashBank\Actions\SaveCashBankAccountAction;
+use App\Domain\CashBank\Actions\SaveCashTransactionAction;
+use App\Domain\CashBank\Enums\CashTransactionType;
 use App\Domain\CashBank\Models\CashBankAccount;
 use App\Domain\Inventory\Actions\FillStockOpnameLinesAction;
 use App\Domain\Inventory\Actions\PostStockAdjustmentAction;
@@ -118,6 +121,7 @@ class DemoSeeder extends Seeder
             $this->seedInventory($owner);
             $this->seedSales($owner);
             $this->seedPurchases($owner);
+            $this->seedCash($owner, $bandung);
         });
     }
 
@@ -317,6 +321,89 @@ class DemoSeeder extends Seeder
             'vat_rate_id' => $rate('PPN12'),
             'notes' => 'Menunggu konfirmasi pelanggan',
             'lines' => [['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '2', 'unit_price' => '210000']],
+        ]);
+    }
+
+    /**
+     * Kas masuk (bunga), kas keluar (listrik; jasa servis dengan PPN & PPh 23), transfer antar rekening & antar cabang,
+     * biaya sewa cabang Bandung, dan satu draft kas masuk.
+     */
+    private function seedCash(User $owner, Branch $bandung): void
+    {
+        $account = fn (string $code): int => (int) Account::query()->where('code', $code)->value('id');
+        $cash = fn (string $code): int => (int) CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', $code))->value('id');
+        $today = app(PeriodService::class)->today();
+        $day = fn (int $day): string => min($today->startOfMonth()->addDays($day - 1), $today)->toDateString();
+        $pusat = (int) Branch::query()->where('code', 'PST')->value('id');
+        $save = app(SaveCashTransactionAction::class);
+        $post = app(PostCashTransactionAction::class);
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::In, [
+            'date' => $day(5),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1201'),
+            'counterparty' => 'Bank Mandiri',
+            'lines' => [['account_id' => $account('7-1000'), 'description' => 'Bunga rekening giro', 'amount' => '125000']],
+        ]));
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::Out, [
+            'date' => $day(6),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1101'),
+            'counterparty' => 'PLN',
+            'reference' => 'ID-PEL 5312009981',
+            'lines' => [
+                ['account_id' => $account('6-3000'), 'description' => 'Listrik toko', 'amount' => '850000'],
+                ['account_id' => $account('6-3000'), 'description' => 'Internet', 'amount' => '350000'],
+            ],
+        ]));
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::Out, [
+            'date' => $day(8),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1201'),
+            'supplier_id' => (int) Supplier::query()->where('code', 'S-0001')->value('id'),
+            'vat_rate_id' => (int) TaxRate::query()->where('code', 'PPN12')->value('id'),
+            'withholding_rate_id' => (int) TaxRate::query()->where('code', 'PPH23-2')->value('id'),
+            'tax_invoice_number' => '010.000-26.00004501',
+            'tax_invoice_date' => $day(8),
+            'lines' => [['account_id' => $account('6-9000'), 'description' => 'Jasa servis mesin pendingin', 'amount' => '1500000', 'is_vat_applicable' => true, 'is_withholding_applicable' => true]],
+        ]));
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::Transfer, [
+            'date' => $day(9),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1201'),
+            'to_cash_bank_account_id' => $cash('1-1101'),
+            'amount' => '2000000',
+            'notes' => 'Tarik tunai untuk kas toko',
+        ]));
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::Transfer, [
+            'date' => $day(9),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1201'),
+            'to_branch_id' => $bandung->id,
+            'to_cash_bank_account_id' => $cash('1-1202'),
+            'amount' => '5000000',
+            'fee' => '6500',
+            'notes' => 'Modal kerja cabang Bandung',
+        ]));
+
+        $post->execute($owner, $save->execute($owner, CashTransactionType::Out, [
+            'date' => $day(10),
+            'branch_id' => $bandung->id,
+            'cash_bank_account_id' => $cash('1-1202'),
+            'counterparty' => 'Pemilik Ruko Asia Afrika',
+            'lines' => [['account_id' => $account('6-2000'), 'description' => 'Sewa ruko Desember', 'amount' => '3000000']],
+        ]));
+
+        $save->execute($owner, CashTransactionType::In, [
+            'date' => $day(12),
+            'branch_id' => $pusat,
+            'cash_bank_account_id' => $cash('1-1101'),
+            'counterparty' => 'Pengepul barang bekas',
+            'lines' => [['account_id' => $account('4-9000'), 'description' => 'Penjualan kardus bekas', 'amount' => '45000']],
         ]);
     }
 

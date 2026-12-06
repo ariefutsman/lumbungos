@@ -8,6 +8,7 @@ use App\Domain\Tenancy\Models\Company;
 use App\Filament\Pages\Accounting\AccountMappings;
 use App\Filament\Pages\Accounting\OpeningBalances;
 use App\Filament\Pages\Auth\Register;
+use App\Filament\Pages\CashBank\CashBalances;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Inventory\InventorySettings;
 use App\Filament\Pages\Inventory\StockBalances;
@@ -105,6 +106,7 @@ class AppPanelProvider extends PanelProvider
                 ReceivableAging::class,
                 PayableCard::class,
                 PayableAging::class,
+                CashBalances::class,
                 SalesSettings::class,
             ])
             ->widgets([

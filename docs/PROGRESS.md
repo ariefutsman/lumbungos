@@ -281,8 +281,41 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Ekspor kartu & umur utang → Fase 11.
 - Pemeriksaan "sudah dipakai transaksi" sebelum menghapus supplier/produk → Fase 7.
 
+## Fase 7 — Kas & Bank ✅ Selesai (7 Des 2026)
+
+### Selesai
+- **Database:** `cash_transactions` (jenis masuk/keluar/transfer, rekening & cabang tujuan, pelanggan/supplier, pajak, biaya admin, sumber pengembalian uang muka) dan `cash_transaction_lines`; CHECK constraint untuk jenis, status, nominal, aturan transfer; nomor unik per perusahaan. Migration bisa di-rollback.
+- **Domain** (`app/Domain/CashBank`):
+  - `CashTransactionCalculator` (pakai `TaxCalculator`), `CashAccounts` (akun pajak & daftar akun terlarang, D-082), `CashDocumentRules`, `CashBalanceService` (saldo per rekening × cabang dari buku besar).
+  - Action: simpan, posting, hapus draft kas masuk/keluar/transfer; `RefundDepositAction` (pengembalian uang muka, D-085).
+  - `MasterUsageService` (`app/Domain/Shared/Services`): hapus pelanggan, supplier, produk, tarif pajak, dan rekening kas/bank kini menolak data yang sudah dipakai (D-086).
+- **UI Filament (grup Kas & Bank):**
+  - Kas Masuk, Kas Keluar (PPN Masukan, potong PPh, total live), Transfer Kas/Bank (antar cabang, biaya admin). Rekening menampilkan saldo saat ini.
+  - Saldo Kas & Bank: per rekening dan cabang per tanggal, tautan ke Buku Besar (Buku Besar kini menerima parameter `account`, `branch`, `until` dari URL).
+  - Aksi "Kembalikan uang muka" di Penerimaan, Retur Penjualan, Pembayaran Supplier, dan Retur Pembelian.
+  - Tautan dokumen sumber (`SalesDocumentLinks`) kini mengenali dokumen kas.
+- **Policy:** `CashDocumentPolicy` (D-083).
+- **Data demo:** bunga bank (CI), listrik & internet (CO), jasa servis dengan PPN + PPh 23 (CO), tarik tunai Mandiri → Kas Besar (TRF), modal kerja Mandiri → BCA Bandung dengan biaya admin (TRF antar cabang), sewa ruko Bandung (CO), satu draft kas masuk.
+- **Test:** 739 test lulus (2.397 asersi) di PostgreSQL (paralel 4 proses); Pint bersih.
+
+### Acceptance Criteria Fase 7
+| AC | Status | Bukti |
+|---|---|---|
+| Semua transaksi kas menghasilkan jurnal seimbang | ✅ | `CashPostingTest.php`: setiap dokumen diperiksa debit = kredit, jurnal posted, sumber & referensi = dokumen. Kas masuk multi-baris, kas keluar tanpa pajak, dengan PPN (exclusive & inclusive), PPN dikapitalisasi, supplier non-PKP, PPh 23 / PPh 4(2) / PPh 21 tarif tetap, transfer + biaya admin. `DepositRefundTest.php`: empat jenis pengembalian uang muka |
+| `branch_id` benar | ✅ | Setiap baris jurnal diperiksa kode cabangnya; transfer antar cabang: rekening tujuan di cabang tujuan, rekening asal & biaya admin di cabang asal (dua arah); saldo per cabang via `CashBalanceService` |
+| Saldo real-time per akun & cabang | ✅ | `CashPostingTest` (saldo per tanggal, per cabang, total) dan `CashUiTest` (halaman Saldo Kas & Bank, tautan Buku Besar) |
+| Hak akses & isolasi tenant (15.9) | ✅ | `CashAccessTest.php`: matriks 4 peran × 7 halaman; kasir hanya cabang & rekening cabangnya; transfer antar cabang hanya bisa diubah user dengan akses kedua cabang; perusahaan lain → 404; mode baca-saja |
+| Tambahan | ✅ | validasi akun baris, rekening cabang lain, periode tertutup, draft vs posted; pemeriksaan pemakaian master (`MasterUsageTest.php`); alur UI Livewire (`CashUiTest.php`) |
+| `php artisan test` hijau & Pint bersih | ✅ | 739 lulus; Pint passed |
+
+### Belum / ditunda
+- Void kas masuk/keluar/transfer → Fase 8.
+- Mutasi bank & rekonsiliasi → Fase 9.
+- Dasbor (kartu Kas & Bank, "Kas di laci" kasir) → Fase 11.
+- Ekspor saldo kas → Fase 11.
+
 ## Langkah berikutnya
-Fase 7 — Kas & Bank (PRD Bagian 14).
+Fase 8 — Void & Audit (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

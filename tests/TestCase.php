@@ -22,12 +22,14 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\ReferenceDataSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Tests\Concerns\InteractsWithCash;
 use Tests\Concerns\InteractsWithInventory;
 use Tests\Concerns\InteractsWithPurchasing;
 use Tests\Concerns\InteractsWithSales;
 
 abstract class TestCase extends BaseTestCase
 {
+    use InteractsWithCash;
     use InteractsWithInventory;
     use InteractsWithPurchasing;
     use InteractsWithSales;

@@ -14,10 +14,13 @@ use App\Filament\Resources\Journals\JournalResource;
 use App\Filament\Support\BranchOptions;
 use App\Support\Formatting\Rupiah;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Livewire\Attributes\Url;
+use Throwable;
 
 /**
  * Buku besar per akun (PRD 12.1): saldo awal, mutasi, saldo berjalan, saldo akhir; nomor jurnal menuju dokumen sumbernya.
@@ -49,15 +52,32 @@ class GeneralLedger extends Page
         return __('accounting.reports.general_ledger');
     }
 
+    /** Akun, cabang, dan tanggal akhir awal dari tautan halaman lain (mis. Saldo Kas & Bank). */
+    #[Url(as: 'account')]
+    public ?string $linkAccount = null;
+
+    #[Url(as: 'branch')]
+    public ?string $linkBranch = null;
+
+    #[Url(as: 'until')]
+    public ?string $linkUntil = null;
+
     public function mount(): void
     {
         $today = app(PeriodService::class)->today();
+        $until = $today;
+
+        try {
+            $until = filled($this->linkUntil) ? CarbonImmutable::parse((string) $this->linkUntil)->startOfDay() : $today;
+        } catch (Throwable) {
+            $until = $today;
+        }
 
         $this->form->fill([
-            'account_id' => null,
-            'from' => $today->startOfMonth()->toDateString(),
-            'until' => $today->toDateString(),
-            'branch_id' => null,
+            'account_id' => filled($this->linkAccount) ? (int) $this->linkAccount : null,
+            'from' => $until->startOfMonth()->toDateString(),
+            'until' => $until->toDateString(),
+            'branch_id' => filled($this->linkBranch) ? (int) $this->linkBranch : null,
         ]);
     }
 
