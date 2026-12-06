@@ -23,7 +23,17 @@ use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Period\Services\PeriodService;
 use App\Domain\Purchasing\Actions\SaveSupplierAction;
+use App\Domain\Sales\Actions\PostReceiptAction;
+use App\Domain\Sales\Actions\PostSalesInvoiceAction;
+use App\Domain\Sales\Actions\PostSalesReturnAction;
 use App\Domain\Sales\Actions\SaveCustomerAction;
+use App\Domain\Sales\Actions\SaveReceiptAction;
+use App\Domain\Sales\Actions\SaveSalesInvoiceAction;
+use App\Domain\Sales\Actions\SaveSalesReturnAction;
+use App\Domain\Sales\Models\Customer;
+use App\Domain\Tax\DTOs\TaxSettings;
+use App\Domain\Tax\Models\TaxRate;
+use App\Domain\Tax\Services\TaxSettingsService;
 use App\Domain\Tenancy\Actions\AddCompanyMemberAction;
 use App\Domain\Tenancy\Actions\CreateCompanyAction;
 use App\Domain\Tenancy\Enums\CompanyRole;
@@ -99,6 +109,7 @@ class DemoSeeder extends Seeder
             $this->seedJournals($owner, $bandung);
             $this->seedMasterData($bandung);
             $this->seedInventory($owner);
+            $this->seedSales($owner);
         });
     }
 
@@ -203,6 +214,101 @@ class DemoSeeder extends Seeder
             'warehouse_id' => $warehouse('BDG-01'),
             'notes' => 'Opname bulanan Bandung (draft)',
             'lines' => app(FillStockOpnameLinesAction::class)->execute($owner, $warehouse('BDG-01'), $day(4)),
+        ]);
+    }
+
+    /**
+     * Penjualan demo (PKP): saldo awal piutang, faktur kredit + PPh 23, faktur tunai, penerimaan sebagian, retur, draft.
+     */
+    private function seedSales(User $owner): void
+    {
+        $taxes = app(TaxSettingsService::class);
+        $settings = $taxes->get();
+        $taxes->save(new TaxSettings(
+            isPkp: true,
+            pricesIncludeVat: false,
+            pphFinalUmkmEnabled: $settings->pphFinalUmkmEnabled,
+            defaultVatRateId: $settings->defaultVatRateId,
+            rounding: $settings->rounding,
+        ));
+
+        $customer = fn (string $code): int => (int) Customer::query()->where('code', $code)->value('id');
+        $product = fn (string $sku): Product => Product::query()->where('sku', $sku)->firstOrFail();
+        $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
+        $rate = fn (string $code): int => (int) TaxRate::query()->where('code', $code)->value('id');
+        $today = app(PeriodService::class)->today();
+        $day = fn (int $day): string => min($today->startOfMonth()->addDays($day - 1), $today)->toDateString();
+        $main = (int) Warehouse::query()->orderBy('id')->value('id');
+        $kasBesar = (int) CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', '1-1101'))->value('id');
+        $mandiri = (int) CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', '1-1201'))->value('id');
+        $branch = (int) Warehouse::query()->whereKey($main)->value('branch_id');
+        $save = app(SaveSalesInvoiceAction::class);
+        $post = app(PostSalesInvoiceAction::class);
+
+        $post->execute($owner, $save->execute($owner, [
+            'kind' => 'opening',
+            'date' => $today->startOfMonth()->toDateString(),
+            'customer_id' => $customer('C-0002'),
+            'branch_id' => $branch,
+            'reference' => 'Nota lama 0457',
+            'opening_amount' => '1250000',
+        ]));
+
+        $credit = $post->execute($owner, $save->execute($owner, [
+            'kind' => 'credit',
+            'date' => $day(5),
+            'customer_id' => $customer('C-0001'),
+            'warehouse_id' => $main,
+            'vat_rate_id' => $rate('PPN12'),
+            'withholding_rate_id' => $rate('PPH23-2'),
+            'tax_invoice_number' => '010.000-26.00000123',
+            'tax_invoice_date' => $day(5),
+            'lines' => [
+                ['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('BOX'), 'quantity' => '5', 'unit_price' => '312000'],
+                ['product_id' => $product('JS-ANTAR')->id, 'unit_id' => $unit('JAM'), 'quantity' => '2', 'unit_price' => '50000'],
+            ],
+        ]));
+
+        $post->execute($owner, $save->execute($owner, [
+            'kind' => 'cash',
+            'date' => $day(6),
+            'customer_id' => $customer('UMUM'),
+            'warehouse_id' => $main,
+            'cash_bank_account_id' => $kasBesar,
+            'vat_rate_id' => $rate('PPN12'),
+            'lines' => [
+                ['product_id' => $product('AIR-600')->id, 'unit_id' => $unit('PCS'), 'quantity' => '24', 'unit_price' => '4000'],
+                ['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('PCS'), 'quantity' => '6', 'unit_price' => '18500', 'discount_percent' => '5'],
+            ],
+        ]));
+
+        $receipt = app(SaveReceiptAction::class)->execute($owner, [
+            'date' => $day(7),
+            'branch_id' => $branch,
+            'customer_id' => $customer('C-0001'),
+            'cash_bank_account_id' => $mandiri,
+            'amount' => '1000000',
+            'reference' => 'Transfer Mandiri',
+            'allocations' => [['sales_invoice_id' => $credit->id, 'amount' => '1000000']],
+        ]);
+        app(PostReceiptAction::class)->execute($owner, $receipt);
+
+        $return = app(SaveSalesReturnAction::class)->execute($owner, [
+            'sales_invoice_id' => $credit->id,
+            'date' => $day(8),
+            'notes' => 'Karung sobek',
+            'lines' => [['sales_invoice_line_id' => $credit->lines()->orderBy('line_no')->value('id'), 'quantity' => '1']],
+        ]);
+        app(PostSalesReturnAction::class)->execute($owner, $return);
+
+        $save->execute($owner, [
+            'kind' => 'credit',
+            'date' => $day(9),
+            'customer_id' => $customer('C-0002'),
+            'warehouse_id' => $main,
+            'vat_rate_id' => $rate('PPN12'),
+            'notes' => 'Menunggu konfirmasi pelanggan',
+            'lines' => [['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '2', 'unit_price' => '210000']],
         ]);
     }
 

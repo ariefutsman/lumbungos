@@ -197,8 +197,51 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Pemeriksaan "sudah dipakai transaksi" sebelum menghapus produk/gudang yang punya mutasi stok → bersama Fase 5–7.
 - Mutasi dari penjualan (HPP) dan pembelian memakai `InventoryService` yang sama → Fase 5–6.
 
+## Fase 5 — Penjualan & Piutang ✅ Selesai (6 Des 2026)
+
+### Selesai
+- **Database:**
+  - `sales_invoices` (+ lines): jenis kredit/tunai/saldo awal, total & pajak, dibayar/diretur/sisa, status bayar.
+  - `sales_returns` (+ lines), `payments`, `payment_allocations` (pelunasan & alokasi uang muka), `document_taxes`.
+  - CHECK constraint untuk status, jenis, nominal ≥ 0, jatuh tempo ≥ tanggal; nomor unik per perusahaan.
+  - Jenis mutasi stok `sale` dan `sales_return`. Migration bisa di-rollback.
+- **Domain** (`app/Domain/Sales`):
+  - `SalesInvoiceCalculator` (pakai `TaxCalculator`), `SalesReturnCalculator`.
+  - `SalesAccounts` (D-064), `ReceivableService` (status bayar, sisa piutang, kartu piutang dari buku besar, faktur terbuka per tanggal, umur piutang), `CreditLimitService`, `SalesSettingsService`, `SalesInvoicePdf`.
+  - Action: simpan/posting faktur (kredit, tunai, saldo awal), penerimaan, retur, alokasi uang muka, hapus draft, pengaturan penjualan.
+  - `JournalLines` (`app/Domain/Accounting/Support`): penggabung baris jurnal per akun, cabang, dan partner.
+- **UI Filament (grup Penjualan):**
+  - Faktur Penjualan: total & pajak live, peringatan batas kredit di modal posting, tombol Terima pembayaran, Buat retur, dan Cetak PDF.
+  - Penerimaan Pembayaran: tombol "Isi faktur terbuka", PPh dipotong per faktur, ringkasan uang muka, aksi Alokasikan uang muka.
+  - Retur Penjualan: pilih faktur asal, qty per baris.
+  - Saldo Awal Piutang, Kartu Piutang, Umur Piutang, Pengaturan Penjualan.
+  - Kartu Stok kini menautkan dokumen penjualan.
+- **Policy:** `SalesDocumentPolicy` untuk faktur, retur, dan penerimaan (D-062, D-066).
+- **Data demo:** perusahaan demo PKP; saldo awal piutang Warung Bu Tini; faktur kredit PT Sinar Jaya (beras + jasa antar, PPN, PPh 23); faktur tunai; penerimaan sebagian; retur 1 box; satu draft faktur.
+- **Test:** 606 test lulus (1.830 asersi) di PostgreSQL (paralel); Pint bersih.
+
+### Acceptance Criteria Fase 5
+| AC | Status | Bukti |
+|---|---|---|
+| Jurnal otomatis sesuai PRD 7.2 | ✅ | `SalesPostingTest.php`: faktur kredit (D Piutang / K Penjualan, K PPN Keluaran, D HPP / K Persediaan), faktur tunai + PPh, diskon neto, saldo awal piutang, penerimaan dengan PPh 23 dan kelebihan ke uang muka. `ReceivablesTest.php`: retur (D Retur Penjualan & PPN Keluaran / K Piutang, D Persediaan / K HPP), retur atas faktur lunas → uang muka, alokasi uang muka |
+| Status pembayaran berubah benar | ✅ | belum bayar → sebagian → lunas; faktur tunai langsung lunas; alokasi uang muka melunasi faktur; lewat tempo dihitung saat tampil |
+| Kartu piutang & aging benar | ✅ | kartu piutang dari buku besar: saldo awal, saldo berjalan, pelanggan lain tidak ikut; aging per tanggal |
+| Skenario PRD 15.1 | ✅ | stok masuk 10 @10.000 (lewat penyesuaian, pembelian di Fase 6) → jual 4 @15.000 + PPN kredit → terima penuh: stok 6, avg 10.000, HPP 40.000, piutang 0, laba kotor 20.000, PPN Keluaran 6.600. PPN Masukan diuji di Fase 6 |
+| Skenario PRD 15.3 | ✅ | faktur 1.000.000 lewat tempo 45 hari, bayar 400.000 → 600.000 di kolom 31–60 |
+| Skenario PRD 15.4 | ✅ | jasa 1.000.000, PPh 23 2% → kas 980.000, Pajak Dibayar di Muka 20.000 |
+| Skenario PRD 15.9 | ✅ | `SalesAccessTest.php`: user perusahaan lain → 404; kasir cabang lain → 404 |
+| Tambahan | ✅ | batas kredit (peringatan/blokir), validasi pelunasan, qty retur, matriks hak akses 36 kombinasi, mode baca-saja, alur UI Livewire (`SalesUiTest.php`) termasuk unduh PDF |
+| `php artisan test` hijau & Pint bersih | ✅ | 606 lulus; Pint passed |
+
+### Belum / ditunda
+- Void faktur/penerimaan/retur (skenario 15.6) → Fase 8.
+- Pengembalian uang tunai atas uang muka/retur → Fase 7.
+- Ekspor kartu & umur piutang → Fase 11.
+- Font Inter di PDF (D-067).
+- Pemeriksaan "sudah dipakai transaksi" sebelum menghapus pelanggan/produk → bersama Fase 6–7.
+
 ## Langkah berikutnya
-Fase 5 — Penjualan (PRD Bagian 14).
+Fase 6 — Pembelian & Utang (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

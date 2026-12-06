@@ -15,6 +15,9 @@ use App\Filament\Pages\Inventory\StockCard;
 use App\Filament\Pages\Reports\GeneralJournal;
 use App\Filament\Pages\Reports\GeneralLedger;
 use App\Filament\Pages\Reports\TrialBalance;
+use App\Filament\Pages\Sales\ReceivableAging;
+use App\Filament\Pages\Sales\ReceivableCard;
+use App\Filament\Pages\Sales\SalesSettings;
 use App\Filament\Pages\Tax\TaxSettings;
 use App\Filament\Pages\Tenancy\EditCompanyProfile;
 use App\Filament\Pages\Tenancy\RegisterCompany;
@@ -96,6 +99,9 @@ class AppPanelProvider extends PanelProvider
                 StockBalances::class,
                 StockCard::class,
                 InventorySettings::class,
+                ReceivableCard::class,
+                ReceivableAging::class,
+                SalesSettings::class,
             ])
             ->widgets([
                 AccountWidget::class,

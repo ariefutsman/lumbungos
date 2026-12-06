@@ -17,6 +17,9 @@ use App\Domain\Inventory\Models\Unit;
 use App\Domain\Period\Models\FiscalYear;
 use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Sales\Models\Customer;
+use App\Domain\Sales\Models\Payment;
+use App\Domain\Sales\Models\SalesInvoice;
+use App\Domain\Sales\Models\SalesReturn;
 use App\Domain\Tax\Models\TaxRate;
 use App\Domain\Tenancy\Models\Branch;
 use App\Domain\Tenancy\Models\Company;
@@ -41,6 +44,7 @@ use App\Policies\JournalPolicy;
 use App\Policies\PlanPolicy;
 use App\Policies\ProductCategoryPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\SalesDocumentPolicy;
 use App\Policies\StockDocumentPolicy;
 use App\Policies\SubscriptionPolicy;
 use App\Policies\SupplierPolicy;
@@ -86,6 +90,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(StockAdjustment::class, StockDocumentPolicy::class);
         Gate::policy(StockTransfer::class, StockDocumentPolicy::class);
         Gate::policy(StockOpname::class, StockDocumentPolicy::class);
+        Gate::policy(SalesInvoice::class, SalesDocumentPolicy::class);
+        Gate::policy(SalesReturn::class, SalesDocumentPolicy::class);
+        Gate::policy(Payment::class, SalesDocumentPolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
 

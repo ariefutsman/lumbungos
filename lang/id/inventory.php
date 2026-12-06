@@ -13,6 +13,8 @@ return [
         'opname' => 'Stok opname',
         'transfer_in' => 'Transfer masuk',
         'transfer_out' => 'Transfer keluar',
+        'sale' => 'Penjualan',
+        'sales_return' => 'Retur penjualan',
     ],
 
     'status' => [

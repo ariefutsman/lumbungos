@@ -1,5 +1,5 @@
 <div class="lumbung-report-wrap">
-    <table class="lumbung-report">
+    <table @class(["lumbung-report", "lumbung-report-compact" => $compact ?? false])>
         <thead>
             <tr>
                 @foreach ($columns as $column)

@@ -17,6 +17,7 @@ use App\Filament\Resources\StockAdjustments\StockAdjustmentResource;
 use App\Filament\Resources\StockOpnames\StockOpnameResource;
 use App\Filament\Resources\StockTransfers\StockTransferResource;
 use App\Filament\Support\InventoryOptions;
+use App\Filament\Support\SalesDocumentLinks;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\DatePicker;
@@ -152,7 +153,7 @@ class StockCard extends Page
             $source instanceof StockAdjustment => ($source->kind->value === 'opening' ? OpeningStockResource::class : StockAdjustmentResource::class)::getUrl('view', ['record' => $source]),
             $source instanceof StockTransfer => StockTransferResource::getUrl('view', ['record' => $source]),
             $source instanceof StockOpname => StockOpnameResource::getUrl('view', ['record' => $source]),
-            default => null,
+            default => SalesDocumentLinks::url($source),
         };
     }
 

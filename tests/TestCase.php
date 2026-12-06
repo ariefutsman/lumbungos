@@ -23,10 +23,12 @@ use Database\Seeders\ReferenceDataSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Tests\Concerns\InteractsWithInventory;
+use Tests\Concerns\InteractsWithSales;
 
 abstract class TestCase extends BaseTestCase
 {
     use InteractsWithInventory;
+    use InteractsWithSales;
 
     /**
      * Peran, permission, dan paket tersedia di setiap test yang memakai RefreshDatabase.

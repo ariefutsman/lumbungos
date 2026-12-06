@@ -615,3 +615,41 @@ input.lumbung-money {
     margin-left: 8px;
     vertical-align: middle;
 }
+
+.lumbung-sales-totals {
+    margin: 0;
+    font-size: 14px;
+    color: #3f4a48;
+}
+
+.lumbung-sales-totals > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 6px 0;
+    border-bottom: 1px solid #eef2f0;
+}
+
+.lumbung-sales-totals > div:last-child {
+    border-bottom: 0;
+}
+
+.lumbung-sales-totals dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.lumbung-sales-totals-strong {
+    font-weight: 700;
+    color: var(--lumbung-text);
+}
+
+.lumbung-report-compact {
+    min-width: 0;
+}
+
+.lumbung-report-compact th,
+.lumbung-report-compact td {
+    padding: 10px 12px;
+}

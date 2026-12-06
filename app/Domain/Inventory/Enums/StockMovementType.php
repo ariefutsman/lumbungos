@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Inventory\Enums;
 
 /**
- * Jenis mutasi di ledger stok (PRD 7.6). Jenis penjualan/pembelian/retur ditambahkan di fase terkait.
+ * Jenis mutasi di ledger stok (PRD 7.6). Penjualan & retur penjualan sejak Fase 5; pembelian di Fase 6.
  */
 enum StockMovementType: string
 {
@@ -14,6 +14,8 @@ enum StockMovementType: string
     case Opname = 'opname';
     case TransferIn = 'transfer_in';
     case TransferOut = 'transfer_out';
+    case Sale = 'sale';
+    case SalesReturn = 'sales_return';
 
     public function label(): string
     {

@@ -319,3 +319,87 @@ Format: tanggal · fase · keputusan · alasan.
 - Gudang dibatasi cabang yang boleh diakses user. Transfer terlihat bila user punya akses ke cabang asal **atau** tujuan, tetapi hanya bisa dibuat/diubah/diposting bila punya akses ke **keduanya**. Gudang asal dan tujuan harus berbeda.
 - Pengaturan Persediaan: `company.update` (Owner & Admin).
 - **Status:** disetujui pemilik proyek.
+
+## Fase 5 — Penjualan & Piutang
+
+### D-054 · Tanpa SO dan tanpa layar POS
+- Pertanyaan terbuka PRD 17 no. 1–2 dijawab dengan default PRD: langsung faktur (SO di v1.1) dan kasir memakai **faktur tunai sederhana**, bukan layar POS khusus.
+- **Status:** disetujui pemilik proyek.
+
+### D-055 · Diskon dicatat neto
+- Pendapatan = DPP setelah diskon baris dan diskon faktur. Akun 4-1200 (Potongan Penjualan) tidak dipakai jurnal otomatis.
+- Diskon baris: persen (dibulatkan HALF_UP ke sen) atau nominal; diskon tidak boleh melebihi nilai baris.
+- **Status:** disetujui pemilik proyek.
+
+### D-056 · PPh 23 dipotong pelanggan
+- Di faktur kredit, PPh hanya **perkiraan**: piutang tetap sebesar total faktur.
+- Nilai final dicatat saat penerimaan per faktur (bisa diubah): (D) Kas/Bank = uang diterima, (D) Pajak Dibayar di Muka = PPh, (K) Piutang = nominal pelunasan.
+- Di faktur tunai, PPh langsung dicatat saat posting: (D) Kas/Bank = total − PPh, (D) Pajak Dibayar di Muka = PPh.
+- **Status:** disetujui pemilik proyek.
+
+### D-057 · Faktur tunai
+- (D) rekening kas/bank yang dipilih; faktur langsung lunas, tanpa dokumen penerimaan terpisah.
+- Rekening harus aktif dan berstatus bersama (tanpa cabang) atau milik cabang gudang faktur.
+- **Status:** disetujui pemilik proyek.
+
+### D-058 · Harga, satuan, dan baris jasa
+- Harga bawaan = harga jual produk × rasio satuan (bisa diubah).
+- Baris jasa/non-stok tidak membuat mutasi stok.
+- PPh dipotong hanya dihitung dari baris jasa.
+- **Status:** disetujui pemilik proyek.
+
+### D-059 · Penerimaan pembayaran & uang muka pelanggan
+- Satu penerimaan (RCV) boleh melunasi beberapa faktur, sebagian atau penuh. Pelunasan per faktur tidak boleh melebihi sisa piutangnya, dan tanggal penerimaan tidak boleh sebelum tanggal faktur.
+- Uang yang tidak dialokasikan → (K) Uang Muka Pelanggan 2-1700.
+- "Alokasikan uang muka" di halaman penerimaan/retur: (D) Uang Muka Pelanggan / (K) Piutang pada **tanggal alokasi**. Tanggal itu tidak boleh sebelum tanggal sumber uang muka maupun tanggal faktur.
+- **Status:** disetujui pemilik proyek.
+
+### D-060 · Status pembayaran
+- `payment_status` disimpan: belum bayar / sebagian / lunas. "Lewat tempo" dihitung saat ditampilkan (posted, sisa > 0, jatuh tempo < hari ini).
+- Status mengikuti **uang yang diterima**. Retur hanya mengurangi sisa piutang: faktur yang diretur sebagian tanpa pembayaran tetap "belum bayar", dan menjadi "lunas" bila sisanya nol. (Keputusan implementasi.)
+- **Status:** disetujui pemilik proyek.
+
+### D-061 · Retur penjualan
+- Retur wajib merujuk faktur posted (bukan saldo awal). Qty per baris ≤ qty terjual − qty yang sudah diretur, dalam satuan baris faktur. Baris dengan qty kosong/nol dilewati.
+- Nilai: DPP & PPN proporsional; retur atas seluruh sisa memakai sisa nilai agar tidak ada selisih sen.
+- Jurnal: (D) Retur Penjualan 4-1100 = DPP, (D) PPN Keluaran = PPN; (K) Piutang sampai sisa piutang faktur, kelebihannya (K) Uang Muka Pelanggan.
+- Barang stok masuk kembali dengan HPP faktur asal: (D) Persediaan / (K) HPP.
+- Pengembalian uang tunai ke pelanggan → Fase 7.
+- **Status:** disetujui pemilik proyek.
+
+### D-062 · Saldo awal piutang
+- Per faktur lama: jenis faktur `opening`, tanpa baris dan pajak. Jurnal (D) Piutang / (K) Saldo Awal Ekuitas.
+- Hanya Owner & Akuntan (butuh `journal.create`/`journal.post`), sama seperti D-044.
+- **Status:** disetujui pemilik proyek.
+
+### D-063 · Batas kredit
+- Diperiksa saat memposting faktur **kredit**: sisa piutang pelanggan + total faktur baru dibandingkan dengan batas kredit. Batas kosong = tanpa batas.
+- Bawaan: peringatan di modal posting, posting tetap jalan. Pengaturan `sales.block_over_credit_limit` (Pengaturan Penjualan, `company.update`) mengubahnya menjadi blokir. Perubahan pengaturan tercatat di log aktivitas.
+- **Status:** disetujui pemilik proyek.
+
+### D-064 · Akun jurnal penjualan
+- Piutang: akun override pelanggan → akun default.
+- Pendapatan & HPP: produk → kategori → akun default.
+- Akun tarif pajak dipakai hanya bila tipenya cocok dengan sisi penjualan (PPN Keluaran = kewajiban, PPh dipotong = aset); selain itu akun default.
+- Baris jurnal piutang dan uang muka menyimpan partner = pelanggan. Kartu piutang dibaca dari buku besar (akun piutang + partner), bukan dari tabel faktur.
+- **Status:** disetujui pemilik proyek.
+
+### D-065 · Pajak di faktur penjualan
+- Dihitung per dokumen dengan `TaxCalculator`, dan dihitung ulang saat posting dengan tarif yang berlaku pada tanggal faktur.
+- Harga termasuk/tidak termasuk PPN dan tarif PPN bawaan diambil dari pengaturan pajak, bisa diubah per faktur. Perusahaan non-PKP tidak memungut PPN.
+- Nomor & tanggal faktur pajak diisi manual. Rincian pajak disimpan di `document_taxes`.
+- **Status:** disetujui pemilik proyek.
+
+### D-066 · Hak akses penjualan
+- `sales.view/create/post`: Owner, Admin, Akuntan, Kasir. Dokumen dibatasi cabang (kasir hanya cabangnya). Kartu & umur piutang memakai `sales.view` dengan cabang yang boleh diakses.
+- Draft boleh diubah/dihapus; dokumen posted final. Void → Fase 8.
+- **Status:** disetujui pemilik proyek.
+
+### D-067 · PDF faktur
+- dompdf, A4. Logo perusahaan bila ada, selain itu logo mono LumbungOS, disematkan sebagai data URI (tanpa akses jaringan).
+- Font: Inter belum dibundel untuk dompdf, jadi PDF memakai DejaVu Sans sebagai cadangan. Warna utama #0F3D3E.
+- **Status:** keputusan teknis, disetujui pemilik proyek.
+
+### D-068 · Data demo penjualan
+- Toko Maju Jaya di data demo diset **PKP** agar PPN terlihat di faktur demo. Ini hanya data demo, bukan aturan.
+- **Status:** keputusan teknis, disetujui pemilik proyek.
