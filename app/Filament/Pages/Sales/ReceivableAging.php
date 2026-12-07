@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Sales;
 
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Reporting\Reports\ReceivableAgingReport;
 use App\Domain\Sales\Services\ReceivableService;
 use App\Domain\Tenancy\Enums\Permission;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Support\BranchOptions;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -23,6 +25,8 @@ use Throwable;
  */
 class ReceivableAging extends Page
 {
+    use HasReportExports;
+
     protected static ?string $slug = 'umur-piutang';
 
     protected static ?int $navigationSort = 41;
@@ -31,6 +35,11 @@ class ReceivableAging extends Page
 
     /** @var array<string, mixed> */
     public array $filters = [];
+
+    public static function reportClass(): string
+    {
+        return ReceivableAgingReport::class;
+    }
 
     public static function canAccess(): bool
     {

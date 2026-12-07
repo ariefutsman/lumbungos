@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Domain\Accounting\Enums\JournalStatus;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Models\DocumentNumberFormat;
 use App\Domain\Accounting\Models\Journal;
@@ -31,6 +32,9 @@ use App\Domain\Purchasing\Models\PurchaseInvoice;
 use App\Domain\Purchasing\Models\PurchaseReturn;
 use App\Domain\Purchasing\Models\Supplier;
 use App\Domain\Purchasing\Models\SupplierPayment;
+use App\Domain\Reporting\Reports;
+use App\Domain\Reporting\Services\DashboardCache;
+use App\Domain\Reporting\Services\ReportRegistry;
 use App\Domain\Sales\Models\Customer;
 use App\Domain\Sales\Models\Payment;
 use App\Domain\Sales\Models\SalesInvoice;
@@ -87,6 +91,29 @@ class AppServiceProvider extends ServiceProvider
         // Konteks perusahaan berlaku per request/job, tidak boleh bocor antar request.
         $this->app->scoped(CurrentCompany::class);
         $this->app->scoped(BranchAccess::class);
+        $this->app->singleton(ReportRegistry::class, fn (): ReportRegistry => new ReportRegistry([
+            Reports\IncomeStatementReport::class,
+            Reports\BalanceSheetReport::class,
+            Reports\CashFlowReport::class,
+            Reports\EquityChangesReport::class,
+            Reports\GeneralJournalReport::class,
+            Reports\GeneralLedgerReport::class,
+            Reports\TrialBalanceReport::class,
+            Reports\SalesReport::class,
+            Reports\PurchaseReport::class,
+            Reports\ReceivableAgingReport::class,
+            Reports\PayableAgingReport::class,
+            Reports\InventoryValueReport::class,
+            Reports\BelowMinimumStockReport::class,
+            Reports\StockMovementReport::class,
+            Reports\StockBalancesReport::class,
+            Reports\StockCardReport::class,
+            Reports\DailyCashReport::class,
+            Reports\VatRecapReport::class,
+            Reports\TaxInvoiceListReport::class,
+            Reports\WithholdingRecapReport::class,
+            Reports\PphFinalUmkmRecapReport::class,
+        ]));
 
         $this->app->bind(LoginResponseContract::class, LoginResponse::class);
     }
@@ -133,6 +160,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BankReconciliation::class, BankRulePolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
+
+        // Dasbor di-cache 5 menit; posting/void jurnal langsung membuat cache perusahaan usang (DESIGN 6.5).
+        Journal::saved(function (Journal $journal): void {
+            if (($journal->wasRecentlyCreated || $journal->wasChanged('status')) && in_array($journal->status, [JournalStatus::Posted, JournalStatus::Void], true)) {
+                app(DashboardCache::class)->flush($journal->company_id);
+            }
+        });
 
         Event::listen(TenantSet::class, function (TenantSet $event): void {
             $tenant = $event->getTenant();

@@ -8,7 +8,9 @@ use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Accounting\Services\LedgerService;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Reporting\Reports\GeneralLedgerReport;
 use App\Domain\Tenancy\Enums\Permission;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Pages\Reports\Concerns\InteractsWithReportFilters;
 use App\Filament\Resources\Journals\JournalResource;
 use App\Filament\Support\BranchOptions;
@@ -29,6 +31,7 @@ use Throwable;
  */
 class GeneralLedger extends Page
 {
+    use HasReportExports;
     use InteractsWithReportFilters;
 
     protected static ?string $slug = 'buku-besar';
@@ -36,6 +39,11 @@ class GeneralLedger extends Page
     protected static ?int $navigationSort = 50;
 
     protected string $view = 'filament.pages.reports.general-ledger';
+
+    public static function reportClass(): string
+    {
+        return GeneralLedgerReport::class;
+    }
 
     public static function getNavigationGroup(): ?string
     {

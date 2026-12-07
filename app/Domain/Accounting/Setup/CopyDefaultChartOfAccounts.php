@@ -6,6 +6,7 @@ namespace App\Domain\Accounting\Setup;
 
 use App\Domain\Accounting\Enums\AccountMappingKey;
 use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Enums\CashFlowCategory;
 use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Models\Account;
 use App\Domain\Tenancy\Contracts\CompanySetupStep;
@@ -23,6 +24,7 @@ final class CopyDefaultChartOfAccounts implements CompanySetupStep
     {
         $systemCodes = array_map(fn (AccountMappingKey $key): string => $key->defaultAccountCode(), AccountMappingKey::cases());
         $ids = [];
+        $categories = [];
 
         foreach (self::template() as $row) {
             $type = AccountType::from($row['type']);
@@ -36,7 +38,10 @@ final class CopyDefaultChartOfAccounts implements CompanySetupStep
                 'is_header' => $row['header'],
                 'is_system' => $row['parent'] === null || in_array($row['code'], $systemCodes, true),
                 'is_cash_bank' => $row['cash_bank'],
+                'cash_flow_category' => CashFlowCategory::defaultFor($row['code'], $type, $row['parent'] === null ? null : $categories[$row['parent']]),
             ]);
+
+            $categories[$row['code']] = $account->cash_flow_category;
 
             $ids[$row['code']] = $account->id;
         }

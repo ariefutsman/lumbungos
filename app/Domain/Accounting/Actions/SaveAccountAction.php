@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Accounting\Actions;
 
 use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Enums\CashFlowCategory;
 use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\Account;
@@ -70,6 +71,8 @@ final class SaveAccountAction
                 'is_header' => $isHeader,
                 'is_active' => $isActive,
                 'is_cash_bank' => ! $isHeader && $type === AccountType::Asset && (bool) ($data['is_cash_bank'] ?? false),
+                'cash_flow_category' => CashFlowCategory::tryFrom((string) ($data['cash_flow_category'] ?? ''))
+                    ?? ($isNew ? CashFlowCategory::defaultFor(mb_strtoupper(trim((string) ($data['code'] ?? ''))), $type, $parent?->cash_flow_category) : $account->cash_flow_category),
                 'description' => filled($data['description'] ?? null) ? trim((string) $data['description']) : null,
             ]);
 

@@ -624,3 +624,56 @@ Format: tanggal · fase · keputusan · alasan.
 - Draft ini bisa diposting atau dihapus dari menu Jurnal Umum, tetapi **tidak diubah lewat form** jurnal umum (form itu satu cabang, sehingga baris per cabang akan hilang); isinya diperbarui dengan menghitung ulang.
 - Akun dasar omzet disimpan di `company_settings` (`tax.pph_final_umkm_revenue_account_ids`), hanya akun detail bertipe pendapatan, wajib diisi bila skema aktif.
 - **Status:** disetujui pemilik proyek; definisi omzet wajib diverifikasi konsultan pajak klien sebelum produksi.
+
+### D-100 · Kelompok arus kas akun & sumber saldo laporan
+- Kolom baru `accounts.cash_flow_category` (operasi/investasi/pendanaan), bisa diubah per akun di form Bagan Akun. Aturan bawaan (keputusan A): kode 1-2xxx (aset tetap) → investasi; tipe ekuitas dan kode 2-2xxx (utang jangka panjang) → pendanaan; selain itu operasi. Akun baru tanpa pilihan mewarisi kelompok induknya.
+- Saldo per tanggal = snapshot `period_balances` periode tertutup terakhir + baris jurnal sesudahnya (`AccountBalanceService`). Snapshot selalu sinkron karena periode tertutup terkunci, buka kembali menghapus snapshot, dan tutup tahun memperbaruinya. Test memastikan hasilnya identik dengan menjumlah `journal_lines` langsung.
+- Laba Rugi, Perubahan Ekuitas, dan grafik dasbor tidak menghitung jurnal penutup tahun (asal `closing`) maupun pembaliknya (D-098).
+- **Status:** disetujui pemilik proyek.
+
+### D-101 · Neraca
+- Laba tahun berjalan dihitung dinamis = laba bersih dari awal tahun buku sampai tanggal neraca. Jurnal penutup yang bertanggal di tahun buku itu dikeluarkan dari saldo, sehingga neraca per 31 Desember tetap menampilkan laba tahun berjalan walau tahun sudah ditutup.
+- Laba/rugi tahun lalu yang belum ditutup tampil sebagai baris terpisah "Laba (rugi) tahun lalu belum ditutup" (keputusan B).
+- Aset dikelompokkan menurut header tingkat kedua bagan akun (mis. Aset Lancar, Aset Tetap).
+- Bila difilter per cabang, selisih dari jurnal yang barisnya dicatat di lebih dari satu cabang (transfer antar cabang, D-047, tanpa akun rekening antar cabang) tampil sebagai baris "Selisih antar cabang" di sisi liabilitas & ekuitas. Untuk semua cabang nilainya selalu nol.
+- **Status:** disetujui pemilik proyek (keputusan B); baris selisih antar cabang adalah asumsi penyajian.
+
+### D-102 · Arus kas metode langsung
+- Hanya jurnal yang menyentuh akun `is_cash_bank`. Per jurnal, mutasi kas bersih dirinci menurut akun lawan (non-kas), lalu dikelompokkan menurut `cash_flow_category` akun lawan. Positif = kas masuk.
+- Pasangan baris non-kas yang sama besar dan berlawanan tanda dalam satu jurnal dibatalkan dulu (mis. HPP ↔ Persediaan pada penjualan tunai), agar rincian tidak menampilkan mutasi yang bukan kas. Total kelompok tidak berubah.
+- Pemindahan antar rekening kas/bank tidak dihitung. Saat difilter per cabang, sisa yang tidak terjelaskan akun lawan (pemindahan kas antar cabang) tampil sebagai "Mutasi kas antar cabang".
+- Laporan selalu rekonsiliasi: saldo kas awal + kenaikan bersih = saldo kas akhir (ditampilkan sebagai badge).
+- **Status:** disetujui pemilik proyek (metode); aturan pembatalan pasangan adalah asumsi penyajian.
+
+### D-103 · Laporan penjualan & pembelian
+- Nilai = DPP baris dokumen (setelah diskon baris dan dokumen, tanpa PPN) dari dokumen **posted**; dokumen saldo awal tidak dihitung; retur mengurangi pada tanggal returnya. Kelompok: hari, bulan, pelanggan/supplier, produk (dengan qty bersih), cabang, kasir (= pembuat faktur).
+- Laporan penjualan memakai hak `report.sales_daily`. User tanpa `report.financial_view` (Kasir) hanya melihat transaksi buatannya sendiri di cabangnya. Laporan pembelian memakai `purchase.view`; laporan persediaan `inventory.view`; kas harian `cash.view`.
+- Kartu Penjualan bulan ini di dasbor memakai dasar yang sama.
+- **Status:** disetujui pemilik proyek.
+
+### D-104 · Laporan pajak (wajib diverifikasi konsultan pajak)
+- Sumber: `document_taxes` dokumen **posted** menurut tanggal dokumen.
+- PPN Keluaran = faktur penjualan − retur penjualan. PPN Masukan = faktur pembelian dan kas keluar yang PPN-nya **tidak** dikapitalisasi − retur pembelian (kecuali dari faktur yang PPN-nya dikapitalisasi). Selisih per masa = kurang (lebih) bayar; lebih bayar **tidak** dikompensasikan otomatis ke masa berikutnya.
+- Daftar faktur pajak: faktur keluaran/masukan ber-PPN dengan nomor & tanggal faktur pajak (input manual), nota retur bernilai negatif.
+- Rekap PPh 23/4(2) dipotong pihak lain: faktur tunai (saat posting) dan alokasi penerimaan faktur kredit (nilai final, D-056); kolom DPP memakai DPP PPh faktur. Yang kita potong: faktur pembelian dan kas keluar (termasuk PPh 21).
+- Rekap PPh Final UMKM per bulan memakai kalkulator D-099 untuk satu tahun buku, beserta status jurnalnya.
+- Semua laporan pajak memakai hak `report.financial_view` (Owner, Admin, Akuntan; Kasir tidak).
+- **Status:** disetujui pemilik proyek; definisi wajib diverifikasi konsultan pajak klien.
+
+### D-105 · Ekspor, cetak, dan antrean
+- Satu struktur laporan (`ReportDocument`) dipakai bersama oleh tampilan, PDF (dompdf, DESIGN 8: kop perusahaan, garis header tabel #0F3D3E, teks 10 pt, landscape bila > 6 kolom) dan Excel (PhpSpreadsheet; angka ditulis bertipe numerik dari string desimal, tanpa float).
+- **Cetak** membuka PDF inline di tab baru (`/app/{perusahaan}/laporan/cetak/{laporan}`), supaya laporan berhalaman (Jurnal Umum, Buku Besar) tercetak lengkap.
+- Ekspor dengan perkiraan > 10.000 baris (`config/reports.php`) diproses `ExportReportJob` di antrean atas nama peminta. File disimpan di disk lokal `exports/{perusahaan}/{user}/`, tautan unduh bertanda tangan berlaku 7 hari dikirim lewat notifikasi database Filament. Unduhan hanya bisa dipakai oleh user pemilik file di perusahaan yang sama. Laporan sebesar itu tidak bisa dicetak langsung.
+- Tampilan layar membatasi 1.000 baris per tabel; data lengkap lewat ekspor.
+- Ekspor & cetak juga tersedia untuk laporan lama: Jurnal Umum, Buku Besar, Neraca Saldo, Umur Piutang/Utang, Saldo Stok, Kartu Stok.
+- **Status:** disetujui pemilik proyek.
+
+### D-106 · Dasbor
+- Filter cabang & bulan disimpan di session dan berlaku ke semua widget. Kartu: Kas & Bank (per akhir bulan terpilih atau hari ini), Penjualan bulan ini (+/−% dari bulan lalu), Laba bulan ini (margin terhadap pendapatan), Piutang jatuh tempo (`due_date` < hari ini), Utang jatuh tempo (`due_date` ≤ hari ini + 7). Nilai ringkas, nilai penuh di tooltip, kartu menuju laporan terkait.
+- Grafik penjualan 12 bulan (batang bulan terpilih #E0A526, lainnya #0F3D3E, juta Rupiah) dan grafik garis pendapatan vs beban. Nilai per batang tampil di tooltip, bukan di atas batang (Chart.js bawaan Filament tidak memuat plugin label data).
+- Faktur jatuh tempo hari ini s.d. 7 hari ke depan (maks. 5) dan stok di bawah minimum per gudang (maks. 5). "Buat pesanan pembelian" membuka form faktur pembelian dengan produk dan qty kekurangan terisi (D-054, belum ada modul PO).
+- Menu "+ Transaksi baru" hanya memuat dokumen yang boleh dibuat perannya.
+- Dasbor Kasir (user tanpa `report.financial_view`): penjualan (DPP) & jumlah transaksi hari ini di cabangnya, kas di laci (rekening bertipe kas), tombol "+ Penjualan tunai" (form faktur jenis tunai), 10 faktur terakhir buatannya.
+- Widget dimuat lazy, cache 5 menit per perusahaan + user + filter; versi cache perusahaan dinaikkan setiap jurnal diposting atau di-void.
+- Perbandingan antar periode di laporan ditunda ke v1.1 (PRD 12).
+- **Status:** disetujui pemilik proyek.

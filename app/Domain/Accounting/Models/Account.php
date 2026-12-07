@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Accounting\Models;
 
 use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Enums\CashFlowCategory;
 use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property bool $is_system
  * @property bool $is_active
  * @property bool $is_cash_bank
+ * @property CashFlowCategory $cash_flow_category
  */
 class Account extends Model
 {
@@ -49,6 +51,7 @@ class Account extends Model
         'is_system',
         'is_active',
         'is_cash_bank',
+        'cash_flow_category',
         'description',
     ];
 
@@ -68,6 +71,7 @@ class Account extends Model
             'is_system' => 'boolean',
             'is_active' => 'boolean',
             'is_cash_bank' => 'boolean',
+            'cash_flow_category' => CashFlowCategory::class,
         ];
     }
 

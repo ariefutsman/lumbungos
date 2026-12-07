@@ -26,6 +26,12 @@ return [
         'void' => 'Void',
     ],
 
+    'cash_flow_category' => [
+        'operating' => 'Operasi',
+        'investing' => 'Investasi',
+        'financing' => 'Pendanaan',
+    ],
+
     'journal_origin' => [
         'manual' => 'Jurnal umum',
         'opening_balance' => 'Saldo awal',
@@ -94,6 +100,7 @@ return [
             'name' => 'Nama akun',
             'parent' => 'Induk',
             'type' => 'Tipe',
+            'cash_flow_category' => 'Kelompok arus kas',
             'normal_balance' => 'Saldo normal',
             'is_header' => 'Akun header',
             'is_system' => 'Akun sistem',
@@ -106,6 +113,8 @@ return [
         'detail' => 'Detail',
         'header_help' => 'Akun header hanya pengelompok dan tidak bisa dipakai di jurnal.',
         'cash_bank_help' => 'Muncul di pilihan kas/bank dan laporan arus kas. Hanya untuk akun aset detail.',
+        'cash_flow_help' => 'Kelompok di laporan Arus Kas bila akun ini menjadi lawan transaksi kas/bank.',
+        'cash_flow_auto' => 'Otomatis (ikut kode/induk)',
         'normal_balance_help' => 'Menentukan tanda saldo di laporan. Akun kontra (mis. akumulasi penyusutan) memakai saldo normal kebalikan tipenya.',
         'system_help' => 'Akun sistem: tipe, jenis, dan status aktifnya dikunci.',
     ],

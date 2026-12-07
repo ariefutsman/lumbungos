@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Inventory;
 
 use App\Domain\Inventory\Models\StockBalance;
+use App\Domain\Reporting\Reports\StockBalancesReport;
 use App\Domain\Tenancy\Enums\Permission;
 use App\Domain\Tenancy\Services\BranchAccess;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Support\InventoryOptions;
 use App\Filament\Support\MoneyColumn;
 use App\Models\User;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class StockBalances extends Page implements HasTable
 {
+    use HasReportExports;
     use InteractsWithTable;
 
     protected static ?string $slug = 'saldo-stok';
@@ -33,6 +36,11 @@ class StockBalances extends Page implements HasTable
     protected static ?int $navigationSort = 40;
 
     protected string $view = 'filament.pages.inventory.stock-balances';
+
+    public static function reportClass(): string
+    {
+        return StockBalancesReport::class;
+    }
 
     public static function canAccess(): bool
     {
@@ -52,6 +60,17 @@ class StockBalances extends Page implements HasTable
     public function getTitle(): string
     {
         return __('inventory.balances.title');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function reportFilterValues(): array
+    {
+        return [
+            'warehouse_id' => $this->tableFilters['warehouse_id']['value'] ?? null,
+            'below_minimum' => (bool) ($this->tableFilters['below_minimum']['isActive'] ?? false),
+        ];
     }
 
     public function table(Table $table): Table

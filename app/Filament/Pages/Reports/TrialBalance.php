@@ -6,6 +6,8 @@ namespace App\Filament\Pages\Reports;
 
 use App\Domain\Accounting\Services\LedgerService;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Reporting\Reports\TrialBalanceReport;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Pages\Reports\Concerns\InteractsWithReportFilters;
 use App\Filament\Support\BranchOptions;
 use Filament\Forms\Components\DatePicker;
@@ -21,6 +23,7 @@ use Filament\Schemas\Schema;
  */
 class TrialBalance extends Page
 {
+    use HasReportExports;
     use InteractsWithReportFilters;
 
     protected static ?string $slug = 'laporan/neraca-saldo';
@@ -28,6 +31,11 @@ class TrialBalance extends Page
     protected static ?int $navigationSort = 20;
 
     protected string $view = 'filament.pages.reports.trial-balance';
+
+    public static function reportClass(): string
+    {
+        return TrialBalanceReport::class;
+    }
 
     public static function getNavigationGroup(): ?string
     {

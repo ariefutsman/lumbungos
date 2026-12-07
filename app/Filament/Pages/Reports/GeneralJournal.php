@@ -6,6 +6,8 @@ namespace App\Filament\Pages\Reports;
 
 use App\Domain\Accounting\Services\LedgerService;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Reporting\Reports\GeneralJournalReport;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Pages\Reports\Concerns\InteractsWithReportFilters;
 use App\Filament\Support\BranchOptions;
 use Filament\Forms\Components\DatePicker;
@@ -20,6 +22,7 @@ use Filament\Schemas\Schema;
  */
 class GeneralJournal extends Page
 {
+    use HasReportExports;
     use InteractsWithReportFilters;
 
     protected static ?string $slug = 'laporan/jurnal-umum';
@@ -27,6 +30,11 @@ class GeneralJournal extends Page
     protected static ?int $navigationSort = 10;
 
     protected string $view = 'filament.pages.reports.general-journal';
+
+    public static function reportClass(): string
+    {
+        return GeneralJournalReport::class;
+    }
 
     public static function getNavigationGroup(): ?string
     {

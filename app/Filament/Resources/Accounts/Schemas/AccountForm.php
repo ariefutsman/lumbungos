@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Resources\Accounts\Schemas;
 
 use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Enums\CashFlowCategory;
 use App\Domain\Accounting\Enums\NormalBalance;
 use App\Domain\Accounting\Models\Account;
 use Filament\Forms\Components\Select;
@@ -88,6 +89,12 @@ class AccountForm
                             ->label(__('accounting.account.fields.is_cash_bank'))
                             ->helperText(__('accounting.account.cash_bank_help'))
                             ->visible(fn (Get $get): bool => $get('type') === AccountType::Asset->value && ! $get('is_header')),
+                        Select::make('cash_flow_category')
+                            ->label(__('accounting.account.fields.cash_flow_category'))
+                            ->helperText(__('accounting.account.cash_flow_help'))
+                            ->options(CashFlowCategory::options())
+                            ->placeholder(__('accounting.account.cash_flow_auto'))
+                            ->native(false),
                         Toggle::make('is_active')
                             ->label(__('accounting.account.fields.is_active'))
                             ->default(true)

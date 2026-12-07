@@ -412,8 +412,42 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Rekap PPh Final UMKM per bulan (PRD 9.4) → Fase 11.
 - Definisi omzet bruto PPh Final UMKM wajib diverifikasi konsultan pajak klien (D-099).
 
+## Fase 11 — Laporan & Dashboard ✅ Selesai (7 Des 2026)
+
+### Selesai
+- **Database:** kolom `accounts.cash_flow_category` (operasi/investasi/pendanaan/kas, diisi otomatis untuk akun lama dan diatur di Bagan Akun) serta tabel `notifications` untuk notifikasi Filament. Migration bisa di-rollback.
+- **Domain** (`app/Domain/Reporting`, D-100 s.d. D-106):
+  - `AccountBalanceService` mengambil saldo dari snapshot `period_balances` periode tertutup terakhir, lalu menambah baris jurnal sesudahnya. Jurnal penutup dan pembaliknya bisa dikecualikan.
+  - `FinancialStatementService` menghasilkan Laba Rugi, Neraca (dengan Laba tahun berjalan, laba tahun lalu yang belum ditutup, dan selisih antar cabang), Arus Kas metode langsung, dan Perubahan Ekuitas.
+  - `InventoryReportService`, `TaxReportService`, `DashboardService` + `DashboardCache` (cache 5 menit per perusahaan, dikosongkan saat jurnal diposting/di-void).
+  - Kontrak `Report` + `ReportRegistry` (21 laporan), `ReportDocument` yang dipakai bersama tampilan, PDF (dompdf), dan Excel (PhpSpreadsheet); `ReportExportService` + `ExportReportJob` (di atas 10.000 baris diproses di antrean, lalu tautan unduh bertanda tangan dikirim lewat notifikasi dan berlaku 7 hari).
+- **Laporan baru:** Laba Rugi, Neraca, Arus Kas, Perubahan Ekuitas, Laporan Penjualan (per hari/bulan/pelanggan/produk/cabang/kasir), Laporan Pembelian, Nilai Persediaan, Stok di Bawah Minimum, Pergerakan Stok, Kas & Bank Harian; menu **Pajak**: Rekap PPN, Daftar Faktur Pajak, Rekap PPh 23/4(2), Rekap PPh Final UMKM.
+- **Laporan lama** (Jurnal Umum, Buku Besar, Neraca Saldo, Umur Piutang/Utang, Saldo Stok, Kartu Stok) mendapat tombol Cetak dan Ekspor PDF/Excel.
+- **Dashboard** (DESIGN 6): filter cabang & bulan, 5 kartu ringkasan, grafik penjualan 12 bulan (bulan berjalan berwarna emas), pendapatan vs beban, faktur jatuh tempo 7 hari, stok di bawah minimum (tautan langsung membuat faktur pembelian yang sudah terisi), tombol **+ Transaksi baru**, dan dashboard kasir (penjualan & kas laci hari ini, transaksi terakhir).
+- **Akses:** laporan keuangan butuh `report.financial_view`; kasir hanya melihat penjualannya sendiri; pembelian/kas mengikuti hak modulnya; isolasi perusahaan pada cetak dan unduhan.
+- **Test:** 887 test lulus (3.443 asersi) di PostgreSQL (paralel 6 proses); Pint bersih.
+
+### Acceptance Criteria Fase 11
+| AC | Status | Bukti |
+|---|---|---|
+| Neraca seimbang (Aset = Liabilitas + Ekuitas) untuk data uji kompleks | ✅ | `tests/Feature/Reporting/FinancialStatementsTest.php`: beberapa tanggal, per cabang & semua cabang, sebelum/sesudah tutup tahun, transfer antar cabang |
+| Total Laba Rugi = Laba Tahun Berjalan di Neraca | ✅ | test yang sama, termasuk sesudah jurnal penutup (jurnal penutup tidak dihitung di Laba Rugi) |
+| Saldo dari snapshot = hitung langsung = Neraca Saldo | ✅ | `FinancialStatementsTest.php` |
+| Arus kas rekonsiliasi dengan saldo kas & bank | ✅ | `FinancialStatementsTest.php`: kategori operasi/investasi/pendanaan, antar cabang |
+| Skenario 15.1 & 15.5 lewat laporan | ✅ | `OperationalReportsTest.php` |
+| Laporan penjualan/pembelian/pajak/stok/kas | ✅ | `OperationalReportsTest.php`: DPP setelah diskon, retur, per kasir, PPh dipotong, stok minimum, kas harian |
+| Ekspor PDF/Excel, cetak, antrean > 10.000 baris | ✅ | `ReportPagesTest.php`: job, notifikasi, unduhan bertanda tangan, user lain 404 |
+| Dashboard sesuai DESIGN | ✅ | `DashboardTest.php`: kartu, grafik, jatuh tempo, stok minimum + isi otomatis pembelian, cache, dashboard kasir |
+| Akses per peran & isolasi tenant | ✅ | `ReportPagesTest.php`, `DashboardTest.php` |
+| `php artisan test` hijau & Pint bersih | ✅ | 887 lulus; Pint passed |
+
+### Belum / ditunda
+- Perbandingan periode di laporan keuangan (mis. bulan ini vs bulan lalu berdampingan) → v1.1 (D-106).
+- Nilai di atas batang grafik penjualan: saat ini tampil di tooltip (D-106).
+- Rekap PPN, faktur pajak, PPh, dan PPh Final UMKM wajib diverifikasi konsultan pajak klien sebelum dipakai untuk pelaporan (D-104).
+
 ## Langkah berikutnya
-Fase 11 — Laporan & Dashboard (PRD Bagian 12 dan 14).
+Fase 12 — Pengerasan & Rilis (PRD Bagian 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

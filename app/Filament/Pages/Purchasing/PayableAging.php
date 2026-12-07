@@ -6,8 +6,10 @@ namespace App\Filament\Pages\Purchasing;
 
 use App\Domain\Period\Services\PeriodService;
 use App\Domain\Purchasing\Services\PayableService;
+use App\Domain\Reporting\Reports\PayableAgingReport;
 use App\Domain\Sales\Services\ReceivableService;
 use App\Domain\Tenancy\Enums\Permission;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Support\BranchOptions;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -24,6 +26,8 @@ use Throwable;
  */
 class PayableAging extends Page
 {
+    use HasReportExports;
+
     protected static ?string $slug = 'umur-utang';
 
     protected static ?int $navigationSort = 41;
@@ -32,6 +36,11 @@ class PayableAging extends Page
 
     /** @var array<string, mixed> */
     public array $filters = [];
+
+    public static function reportClass(): string
+    {
+        return PayableAgingReport::class;
+    }
 
     public static function canAccess(): bool
     {

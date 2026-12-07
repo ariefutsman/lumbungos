@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers\Filament;
 
 use App\Domain\Tenancy\Models\Company;
+use App\Filament\Pages;
 use App\Filament\Pages\Accounting\AccountMappings;
 use App\Filament\Pages\Accounting\ClosingPage;
 use App\Filament\Pages\Accounting\OpeningBalances;
@@ -29,6 +30,7 @@ use App\Filament\Pages\Tenancy\EditCompanyProfile;
 use App\Filament\Pages\Tenancy\RegisterCompany;
 use App\Filament\PanelStyling;
 use App\Http\Controllers\CompanyPickerController;
+use App\Http\Controllers\Reports\ReportFileController;
 use App\Http\Middleware\EnsureCompanyIsActive;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
@@ -67,6 +69,7 @@ class AppPanelProvider extends PanelProvider
             ->tenantMiddleware([
                 EnsureCompanyIsActive::class,
             ], isPersistent: true)
+            ->databaseNotifications()
             ->registration(Register::class)
             ->passwordReset()
             ->profile(isSimple: false)
@@ -78,6 +81,10 @@ class AppPanelProvider extends PanelProvider
             ])
             ->authenticatedRoutes(function (): void {
                 Route::get('pilih-perusahaan', CompanyPickerController::class)->name('company-picker');
+            })
+            ->authenticatedTenantRoutes(function (): void {
+                Route::get('laporan/cetak/{report}', [ReportFileController::class, 'print'])->name('reports.print');
+                Route::get('laporan/unduh', [ReportFileController::class, 'download'])->name('reports.download');
             })
             ->renderHook(
                 PanelsRenderHook::CONTENT_START,
@@ -114,6 +121,20 @@ class AppPanelProvider extends PanelProvider
                 ClosingPage::class,
                 ImportData::class,
                 SalesSettings::class,
+                Pages\Reports\IncomeStatement::class,
+                Pages\Reports\BalanceSheet::class,
+                Pages\Reports\CashFlow::class,
+                Pages\Reports\EquityChanges::class,
+                Pages\Reports\SalesReportPage::class,
+                Pages\Reports\PurchaseReportPage::class,
+                Pages\Reports\InventoryValue::class,
+                Pages\Reports\BelowMinimumStock::class,
+                Pages\Reports\StockMovement::class,
+                Pages\Reports\DailyCash::class,
+                Pages\Tax\VatRecap::class,
+                Pages\Tax\TaxInvoiceList::class,
+                Pages\Tax\WithholdingRecap::class,
+                Pages\Tax\PphFinalUmkmRecap::class,
             ])
             ->widgets([
                 AccountWidget::class,

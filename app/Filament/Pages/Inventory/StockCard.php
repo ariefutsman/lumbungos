@@ -10,8 +10,10 @@ use App\Domain\Inventory\Models\StockOpname;
 use App\Domain\Inventory\Models\StockTransfer;
 use App\Domain\Inventory\Services\StockCardService;
 use App\Domain\Period\Services\PeriodService;
+use App\Domain\Reporting\Reports\StockCardReport;
 use App\Domain\Tenancy\Enums\Permission;
 use App\Domain\Tenancy\Models\Warehouse;
+use App\Filament\Pages\Reports\Concerns\HasReportExports;
 use App\Filament\Resources\OpeningStocks\OpeningStockResource;
 use App\Filament\Resources\StockAdjustments\StockAdjustmentResource;
 use App\Filament\Resources\StockOpnames\StockOpnameResource;
@@ -35,6 +37,7 @@ use Throwable;
  */
 class StockCard extends Page
 {
+    use HasReportExports;
     use WithPagination;
 
     protected static ?string $slug = 'kartu-stok';
@@ -51,6 +54,11 @@ class StockCard extends Page
 
     #[Url]
     public ?string $warehouse = null;
+
+    public static function reportClass(): string
+    {
+        return StockCardReport::class;
+    }
 
     public static function canAccess(): bool
     {
