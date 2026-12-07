@@ -677,3 +677,34 @@ Format: tanggal · fase · keputusan · alasan.
 - Widget dimuat lazy, cache 5 menit per perusahaan + user + filter; versi cache perusahaan dinaikkan setiap jurnal diposting atau di-void.
 - Perbandingan antar periode di laporan ditunda ke v1.1 (PRD 12).
 - **Status:** disetujui pemilik proyek.
+
+## Fase 12 — Pengerasan & Rilis
+
+### D-107 · Backup harian
+- Memakai `spatie/laravel-backup` (PRD 16). Isi: dump PostgreSQL (`pg_dump`, folder biner diatur lewat `DB_DUMP_BINARY_PATH` agar versinya sama dengan server) + file unggahan `storage/app`. Kode aplikasi tidak ikut karena berasal dari repositori; file ekspor laporan (`exports/`) dikecualikan karena sementara.
+- Jadwal: `backup:clean` 01.00, `backup:run` 01.30, `backup:monitor` 07.00 (Asia/Jakarta). Retensi: semua backup disimpan 30 hari lalu dihapus (tanpa backup mingguan/bulanan), batas ukuran `BACKUP_MAX_MEGABYTES`.
+- Disk tujuan `BACKUP_DISKS` (bawaan `local`). Salinan ke luar server wajib disiapkan saat deploy (docs/DEPLOY.md). Email hanya untuk kegagalan & backup tidak sehat (`BACKUP_MAIL_TO`, cadangan `MAIL_FROM_ADDRESS`).
+- Jadwal lain: hapus file ekspor > 7 hari (`lumbungos:prune-exports`, sesuai masa tautan unduh), `queue:prune-failed` > 30 hari, `queue:prune-batches` > 7 hari.
+- **Status:** disetujui pemilik proyek.
+
+### D-108 · Data demo
+- "Toko Maju Jaya": 2 cabang, 3 gudang (Utama & Grosir di Pusat, Bandung), 50 produk (48 stok + 2 jasa) dalam 7 kategori, 11 pelanggan, 4 supplier, kas cabang Bandung baru (1-1103).
+- 6 bulan transaksi = 5 bulan penuh sebelum bulan berjalan (`Demo\DemoHistory`) + skenario bulan berjalan yang sudah ada (draft, rekonsiliasi bank, impor). Bulan dihitung dari "hari ini" aplikasi dan tidak melewati awal tahun buku, jadi bila di-seed pada awal tahun riwayatnya lebih pendek.
+- Riwayat dibuat lewat Action aplikasi, diproses berurutan per hari (tanpa transaksi stok mundur), dengan benih acak tetap: isi ulang stok & distribusi tanggal 1 dan 15, eceran Pusat & Bandung (oleh kasir), grosir kredit, penerimaan/pembayaran saat jatuh tempo (sebagian terlambat/sebagian dibayar), beban rutin, setoran kas, kredit modal kerja bank Rp100 juta (+ bunga bulanan), serta contoh retur, penyesuaian rusak, dan void.
+- Harga jual demo minimal 140% harga pokok agar usaha demo berlaba. Semua produk memakai pengaturan PPN bawaan (dikenakan PPN); ini hanya data contoh, bukan penetapan barang bebas PPN.
+- Saldo awal stok, piutang, dan utang dipindah ke awal riwayat (sebelumnya awal bulan berjalan).
+- Test `DemoSeederTest` (grup `demo`, ±4 menit) dijalankan terpisah: `php artisan test --group=demo`.
+- **Status:** disetujui pemilik proyek (opsi C: tanggal mengikuti hari ini aplikasi).
+
+### D-109 · Performa, indeks & N+1
+- Migration indeks: semua foreign key baris dokumen → induk (`journal_lines.journal_id`, baris faktur/retur/kas/stok/mutasi bank), `journals.reversed_journal_id` & `period_id`, retur → faktur, `sales_invoices`/`purchase_invoices (company_id, status, due_date)`, pembayaran per pelanggan/supplier, `accounts.parent_id`, `warehouses.branch_id`, `branch_user.user_id`. Kolom audit (`created_by` dll.) sengaja tidak diindeks.
+- `Model::preventLazyLoading()` aktif di luar produksi; N+1 yang ketahuan diperbaiki (hitung ulang biaya rata-rata, jumlah Owner aktif, seeder). Di produksi tidak diblokir agar pengguna tidak melihat error.
+- AC "Buku Besar 100.000 baris < 3 detik": test `tests/Performance/GeneralLedgerPerformanceTest.php` (grup `performance`, dijalankan terpisah dengan `php artisan test --group=performance`) mengisi 100.000 baris Kas Besar lewat SQL (tetap melewati trigger seimbang). Hasil lokal: halaman HTTP 0,44 dtk; setahun penuh halaman pertama 0,20 dtk, halaman terakhir 0,21 dtk.
+- **Status:** disetujui pemilik proyek (opsi B).
+
+### D-110 · Rate limiting & keamanan
+- Masuk, reset kata sandi, verifikasi email, dan tantangan 2FA memakai batas bawaan Filament (masuk 5×/menit).
+- Tambahan (`config/throttle.php`): daftar perusahaan berhasil 3×/jam per IP; cetak & unduh laporan 30×/menit per user (route `throttle:report-files`, HTTP 429); ekspor laporan 10×/menit per user; unggah impor Excel & mutasi bank 10×/menit per user. Aksi Livewire memakai `ActionThrottle`; pelanggaran tampil sebagai notifikasi berbahasa Indonesia.
+- Produksi: semua URL dibuat HTTPS (`URL::forceHttps`); header keamanan, HSTS, firewall, dan SSL diatur di Nginx/server (docs/DEPLOY.md).
+- Halaman **Bantuan** (`/bantuan`) untuk semua peran: panduan singkat per topik dari `lang/id/help.php`; tautan hanya tampil bila pengguna boleh membuka halaman tujuan.
+- **Status:** disetujui pemilik proyek.

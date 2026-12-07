@@ -16,6 +16,7 @@ use App\Filament\Resources\BankStatementLines\BankStatementLineResource;
 use App\Filament\Support\BankOptions;
 use App\Filament\Support\DomainAction;
 use App\Models\User;
+use App\Support\Throttle\ActionThrottle;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\FileUpload;
@@ -67,13 +68,17 @@ class ListBankStatementLines extends ListRecords
                         ->required(),
                 ])
                 ->action(function (array $data): void {
-                    $statement = DomainAction::run(fn () => app(ImportBankStatementAction::class)->execute(
-                        $this->user(),
-                        (int) $data['cash_bank_account_id'],
-                        (int) $data['bank_import_profile_id'],
-                        (string) $data['file'],
-                        (string) ($data['file_name'] ?? basename((string) $data['file'])),
-                    ));
+                    $statement = DomainAction::run(function () use ($data) {
+                        ActionThrottle::hit('imports', $this->user()->id);
+
+                        return app(ImportBankStatementAction::class)->execute(
+                            $this->user(),
+                            (int) $data['cash_bank_account_id'],
+                            (int) $data['bank_import_profile_id'],
+                            (string) $data['file'],
+                            (string) ($data['file_name'] ?? basename((string) $data['file'])),
+                        );
+                    });
                     $skipped = (array) $statement->getAttribute('skipped_rows');
 
                     Notification::make()

@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Auth;
 
 use App\Domain\Tenancy\Actions\RegisterCompanyAction;
+use App\Support\Throttle\ActionThrottle;
 use Filament\Actions\Action;
+use Filament\Auth\Http\Responses\Contracts\RegistrationResponse;
 use Filament\Auth\Pages\Register as BaseRegister;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\RateLimiter;
 use SensitiveParameter;
 
 /**
@@ -73,6 +78,34 @@ class Register extends BaseRegister
     public function getRegisterFormAction(): Action
     {
         return parent::getRegisterFormAction()->label(__('app.auth.register.submit'));
+    }
+
+    /**
+     * Selain batas bawaan Filament (per menit), pendaftaran perusahaan yang berhasil dibatasi per IP per jam (PRD 16).
+     */
+    #[Exposed]
+    public function register(): ?RegistrationResponse
+    {
+        $key = ActionThrottle::key('registrations', (string) request()->ip());
+        [$max] = ActionThrottle::limits('registrations');
+
+        if (RateLimiter::tooManyAttempts($key, $max)) {
+            Notification::make()
+                ->danger()
+                ->title(__('app.errors.too_many_registrations', ['minutes' => (int) ceil(RateLimiter::availableIn($key) / 60)]))
+                ->send();
+
+            return null;
+        }
+
+        return parent::register();
+    }
+
+    protected function afterRegister(): void
+    {
+        [, $decay] = ActionThrottle::limits('registrations');
+
+        RateLimiter::hit(ActionThrottle::key('registrations', (string) request()->ip()), $decay);
     }
 
     /**

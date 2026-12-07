@@ -18,7 +18,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Performance');
 
 // Test konkurensi butuh data yang benar-benar di-commit agar terlihat oleh proses lain.
 pest()->extend(TestCase::class)

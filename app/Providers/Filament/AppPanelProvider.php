@@ -13,6 +13,7 @@ use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\CashBank\BankReconciliationPage;
 use App\Filament\Pages\CashBank\CashBalances;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\Help;
 use App\Filament\Pages\Inventory\InventorySettings;
 use App\Filament\Pages\Inventory\StockBalances;
 use App\Filament\Pages\Inventory\StockCard;
@@ -83,8 +84,10 @@ class AppPanelProvider extends PanelProvider
                 Route::get('pilih-perusahaan', CompanyPickerController::class)->name('company-picker');
             })
             ->authenticatedTenantRoutes(function (): void {
-                Route::get('laporan/cetak/{report}', [ReportFileController::class, 'print'])->name('reports.print');
-                Route::get('laporan/unduh', [ReportFileController::class, 'download'])->name('reports.download');
+                Route::middleware('throttle:report-files')->group(function (): void {
+                    Route::get('laporan/cetak/{report}', [ReportFileController::class, 'print'])->name('reports.print');
+                    Route::get('laporan/unduh', [ReportFileController::class, 'download'])->name('reports.download');
+                });
             })
             ->renderHook(
                 PanelsRenderHook::CONTENT_START,
@@ -103,6 +106,7 @@ class AppPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->pages([
                 Dashboard::class,
+                Help::class,
                 AccountMappings::class,
                 OpeningBalances::class,
                 GeneralLedger::class,

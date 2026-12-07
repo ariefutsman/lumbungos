@@ -71,7 +71,7 @@ final class UpdateCompanyMemberAction
     {
         return CompanyMember::query()
             ->where('is_active', true)
-            ->with('user')
+            ->with(['user', 'company'])
             ->get()
             ->filter(fn (CompanyMember $member): bool => $member->role() === CompanyRole::Owner)
             ->count();

@@ -446,8 +446,38 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Nilai di atas batang grafik penjualan: saat ini tampil di tooltip (D-106).
 - Rekap PPN, faktur pajak, PPh, dan PPh Final UMKM wajib diverifikasi konsultan pajak klien sebelum dipakai untuk pelaporan (D-104).
 
+## Fase 12 — Pengerasan & Rilis ✅ Selesai (8 Des 2026)
+
+### Selesai
+- **Data demo** (`database/seeders/DemoSeeder.php` + `database/seeders/Demo/`, D-108): 1 perusahaan utama, 2 cabang, 3 gudang, 50 produk, 11 pelanggan, 4 supplier, dan 6 bulan transaksi (Juli–November lewat generator harian + skenario Desember). ±270 faktur penjualan, ±50 faktur pembelian, ±520 jurnal. Januari–November tertutup, neraca seimbang, tiap bulan berlaba, ada stok di bawah minimum dan faktur jatuh tempo untuk dasbor. `migrate:fresh --seed` ±1 menit.
+- **Indeks & N+1** (D-109): migration `2026_12_20_000001_add_performance_indexes` (FK baris dokumen, jatuh tempo, pembayaran per pihak; bisa di-rollback). Lazy loading diblokir di luar produksi; 3 N+1 diperbaiki.
+- **Rate limiting** (D-110, `config/throttle.php`): daftar perusahaan, cetak/unduh laporan, ekspor laporan, unggah impor; login tetap bawaan Filament.
+- **Backup harian** (D-107): `spatie/laravel-backup` (dump PostgreSQL + `storage/app`, retensi 30 hari) dan jadwal di `routes/console.php`: backup, monitor, hapus ekspor kedaluwarsa (`lumbungos:prune-exports`), bersihkan antrean gagal.
+- **Halaman Bantuan** `/bantuan`: 10 topik panduan singkat dengan tautan sesuai hak akses.
+- **Dokumentasi deploy** `docs/DEPLOY.md`: VPS Ubuntu 24.04, PostgreSQL, PHP-FPM, Nginx, SSL Let's Encrypt, Supervisor antrean, cron scheduler, backup & pemulihan, prosedur rilis, checklist keamanan. `.env.example` dilengkapi variabel backup.
+- **Produksi:** URL dipaksa HTTPS.
+- **Test:** 894 test lulus (3.503 asersi) di PostgreSQL (paralel 6 proses); Pint bersih. Grup terpisah: `--group=performance` (1 test) dan `--group=demo` (1 test) lulus.
+
+### Acceptance Criteria Fase 12
+| AC | Status | Bukti |
+|---|---|---|
+| Seeder data demo (1 perusahaan, 2 cabang, 3 gudang, 50 produk, 6 bulan transaksi) | ✅ | `tests/Feature/Release/DemoSeederTest.php` (grup `demo`): jumlah cabang/gudang/produk, penjualan Juli–Desember, 11 periode tertutup, neraca & neraca saldo seimbang, laba, stok tidak minus |
+| Optimasi index & N+1 | ✅ | migration indeks (up/down/up diuji); `preventLazyLoading` aktif di seluruh suite tanpa pelanggaran |
+| Rate limiting | ✅ | `tests/Feature/Release/HardeningTest.php`: ekspor, cetak (HTTP 429), impor, pendaftaran per IP |
+| Backup harian database | ✅ | jadwal & konfigurasi diuji; `php artisan backup:run` lokal menghasilkan zip berisi dump PostgreSQL + `storage/app` |
+| Halaman bantuan singkat | ✅ | `HardeningTest.php`: tampil untuk Owner & Kasir, tautan menyesuaikan hak akses |
+| `docs/DEPLOY.md` (Nginx, PHP-FPM, PostgreSQL, Supervisor, cron, SSL) | ✅ | dokumen tersedia |
+| Buku besar 100.000 baris jurnal tampil < 3 detik (dengan paginasi) | ✅ | `tests/Performance/GeneralLedgerPerformanceTest.php`: HTTP 0,44 dtk; setahun penuh halaman pertama 0,20 dtk, terakhir 0,21 dtk |
+| Seluruh test hijau | ✅ | 894 lulus + grup performance & demo lulus; Pint passed |
+
+### Belum / ditunda
+- Salinan backup ke luar server (S3/rclone) disiapkan saat deploy; konfigurasi disk tambahan bergantung penyedia (D-107).
+- Data demo bulan berjalan hanya berisi skenario kecil, jadi kartu "Penjualan bulan ini" di dasbor tampil turun tajam dibanding bulan lalu (D-108).
+- Dari fase sebelumnya: perbandingan periode laporan (v1.1), verifikasi rekap pajak oleh konsultan (D-104).
+- Pertanyaan terbuka PRD 17 (paket & harga, domain) diputuskan klien sebelum rilis.
+
 ## Langkah berikutnya
-Fase 12 — Pengerasan & Rilis (PRD Bagian 14).
+Semua fase PRD Bagian 14 selesai. Sebelum rilis: jalankan skenario uji wajib (PRD 15) pada data demo di server staging mengikuti `docs/DEPLOY.md`, uji pemulihan backup, dan putuskan pertanyaan terbuka PRD 17.
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.
@@ -455,3 +485,5 @@ Fase 12 — Pengerasan & Rilis (PRD Bagian 14).
 - Setelah mengubah CSS tema: `npm run build` (atau `npm run dev`).
 - Test paralel: `max_locks_per_transaction` PostgreSQL lokal masih 64. Dengan proses bawaan (banyak) bisa muncul `out of shared memory` saat refresh database test, jadi jalankan `php artisan test --parallel --processes=4`, atau naikkan `max_locks_per_transaction` (mis. 256) lalu restart PostgreSQL.
 - Hitung ulang biaya rata-rata berjalan di antrean. Di lokal pakai `QUEUE_CONNECTION=sync`, atau jalankan `php artisan queue:work`.
+- Backup lokal: `pg_dump` di PATH Homebrew versi 16, sedangkan server EDB versi 17; `.env` lokal memakai `DB_DUMP_BINARY_PATH=/Library/PostgreSQL/17/bin`.
+- Uji terpisah: `php artisan test --group=performance` (±15 dtk) dan `php artisan test --group=demo` (±4 menit).

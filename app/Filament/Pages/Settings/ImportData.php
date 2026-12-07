@@ -13,6 +13,7 @@ use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Filament\Concerns\HandlesDomainExceptions;
 use App\Filament\Resources\ImportBatches\ImportBatchResource;
 use App\Models\User;
+use App\Support\Throttle\ActionThrottle;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -134,13 +135,17 @@ class ImportData extends Page
         $state = $this->form->getState();
 
         try {
-            $batch = $this->runDomainAction(fn () => app(UploadImportAction::class)->execute(
-                $this->user(),
-                ImportType::from((string) $state['type']),
-                (string) $state['file'],
-                (string) ($state['file_name'] ?? basename((string) $state['file'])),
-                ['date' => $state['date'] ?? null, 'post' => (bool) ($state['post'] ?? false)],
-            ));
+            $batch = $this->runDomainAction(function () use ($state) {
+                ActionThrottle::hit('imports', $this->user()->id);
+
+                return app(UploadImportAction::class)->execute(
+                    $this->user(),
+                    ImportType::from((string) $state['type']),
+                    (string) $state['file'],
+                    (string) ($state['file_name'] ?? basename((string) $state['file'])),
+                    ['date' => $state['date'] ?? null, 'post' => (bool) ($state['post'] ?? false)],
+                );
+            });
         } catch (Halt) {
             return;
         }

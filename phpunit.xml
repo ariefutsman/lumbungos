@@ -14,7 +14,17 @@
         <testsuite name="Concurrency">
             <directory>tests/Concurrency</directory>
         </testsuite>
+        <testsuite name="Performance">
+            <directory>tests/Performance</directory>
+        </testsuite>
     </testsuites>
+    <!-- Uji performa dan data demo (Fase 12) dijalankan terpisah dengan opsi group. -->
+    <groups>
+        <exclude>
+            <group>performance</group>
+            <group>demo</group>
+        </exclude>
+    </groups>
     <source>
         <include>
             <directory>app</directory>

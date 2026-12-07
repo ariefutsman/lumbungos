@@ -18,6 +18,7 @@ use App\Domain\Shared\Exceptions\VoidException;
 use App\Domain\Tax\Exceptions\TaxException;
 use App\Domain\Tenancy\Exceptions\MemberManagementException;
 use App\Domain\Tenancy\Exceptions\PlanLimitExceeded;
+use App\Support\Throttle\TooManyAttemptsException;
 use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use InvalidArgumentException;
@@ -40,7 +41,7 @@ final class DomainAction
     {
         try {
             return $callback();
-        } catch (BankException|CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|ImportException|PeriodException|ReportException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
+        } catch (BankException|CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|ImportException|PeriodException|ReportException|TaxException|PlanLimitExceeded|MemberManagementException|TooManyAttemptsException|InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()
                 ->title($exception->getMessage())

@@ -205,6 +205,8 @@ return [
         'plan_limit' => 'Batas :resource pada paket :plan sudah tercapai (maksimal :max). Hubungi pengelola LumbungOS untuk meningkatkan paket.',
         'suspend_reason_required' => 'Alasan penangguhan wajib diisi.',
         'subscription_period' => 'Tanggal berakhir tidak boleh sebelum tanggal mulai.',
+        'too_many_attempts' => 'Terlalu banyak permintaan. Coba lagi dalam :seconds detik.',
+        'too_many_registrations' => 'Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam :minutes menit.',
         'members' => [
             'already_member' => 'User dengan email ini sudah menjadi anggota perusahaan.',
             'new_user_requires_name_and_password' => 'Email ini belum terdaftar. Isi nama dan kata sandi awal untuk membuat akunnya.',

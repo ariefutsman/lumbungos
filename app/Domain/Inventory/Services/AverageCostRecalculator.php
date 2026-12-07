@@ -199,7 +199,7 @@ final class AverageCostRecalculator
                 $builder->add($row['movement'], $row['delta']);
             }
 
-            $source = $first->source;
+            $source = $first->loadMissing('source')->source;
             $number = $source?->getAttribute('number');
 
             $journal = $builder->record(

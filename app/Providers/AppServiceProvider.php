@@ -78,10 +78,16 @@ use App\Policies\SupplierPolicy;
 use App\Policies\TaxRatePolicy;
 use App\Policies\UnitPolicy;
 use App\Policies\WarehousePolicy;
+use App\Support\Throttle\ActionThrottle;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Events\TenantSet;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -120,6 +126,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // N+1 ketahuan saat pengembangan & test (Fase 12); di produksi relasi tetap dimuat diam-diam.
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        // PRD 16: semua tautan yang dibuat aplikasi memakai HTTPS di produksi.
+        URL::forceHttps($this->app->isProduction());
+
         Gate::policy(Company::class, CompanyPolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Warehouse::class, WarehousePolicy::class);
@@ -160,6 +172,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BankReconciliation::class, BankRulePolicy::class);
 
         Gate::before(fn (?User $user, string $ability): ?bool => app(AccessGate::class)->before($user, $ability));
+
+        // Cetak & unduh laporan (PRD 16): batas per user, atau per IP bila belum masuk.
+        RateLimiter::for('report-files', function (Request $request): Limit {
+            [$max, $decay] = ActionThrottle::limits('report_files');
+
+            return Limit::perSecond($max, $decay)->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
 
         // Dasbor di-cache 5 menit; posting/void jurnal langsung membuat cache perusahaan usang (DESIGN 6.5).
         Journal::saved(function (Journal $journal): void {

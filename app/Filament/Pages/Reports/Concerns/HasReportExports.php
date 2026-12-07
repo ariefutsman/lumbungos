@@ -9,6 +9,7 @@ use App\Domain\Reporting\Enums\ExportFormat;
 use App\Domain\Reporting\Services\ReportExportService;
 use App\Filament\Support\DomainAction;
 use App\Models\User;
+use App\Support\Throttle\ActionThrottle;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
@@ -77,8 +78,12 @@ trait HasReportExports
         /** @var User $user */
         $user = auth()->user();
 
-        $response = DomainAction::run(fn (): ?StreamedResponse => app(ReportExportService::class)
-            ->export($user, static::reportClass()::key(), $this->reportFilterValues(), $format));
+        $response = DomainAction::run(function () use ($user, $format): ?StreamedResponse {
+            ActionThrottle::hit('report_exports', $user->id);
+
+            return app(ReportExportService::class)
+                ->export($user, static::reportClass()::key(), $this->reportFilterValues(), $format);
+        });
 
         if ($response === null) {
             Notification::make()

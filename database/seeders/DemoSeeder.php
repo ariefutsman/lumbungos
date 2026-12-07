@@ -64,6 +64,9 @@ use App\Domain\Tenancy\Models\Warehouse;
 use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Models\User;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Database\Seeders\Demo\DemoCatalog;
+use Database\Seeders\Demo\DemoHistory;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
@@ -75,9 +78,10 @@ use Illuminate\Support\Facades\Storage;
  * - kasir@lumbungos.test       → Kasir di "Toko Maju Jaya", hanya cabang Bandung
  * - akuntan@lumbungos.test     → Akuntan di "Toko Maju Jaya", semua cabang
  *
- * "Toko Maju Jaya" berisi saldo awal, beberapa jurnal umum contoh (posted dan draft), serta master data
- * contoh: pelanggan, supplier, kategori, produk dengan konversi satuan, dan rekening bank BCA, serta persediaan
- * (saldo awal stok, transfer ke Bandung, penyesuaian, draft opname), penjualan, dan pembelian.
+ * "Toko Maju Jaya" (Fase 12): 2 cabang (Pusat, Bandung), 3 gudang (Utama, Grosir, Bandung), 50 produk dalam 7 kategori,
+ * 11 pelanggan, 4 supplier, dan 6 bulan transaksi: 5 bulan penuh sebelum bulan berjalan dari Demo\DemoHistory
+ * (penjualan tunai & kredit, pembelian, penerimaan, pembayaran, beban, transfer, retur, void) ditambah skenario bulan
+ * berjalan (draft, rekonsiliasi bank, impor). Bulan-bulan sebelum bulan berjalan sudah ditutup.
  */
 class DemoSeeder extends Seeder
 {
@@ -111,6 +115,7 @@ class DemoSeeder extends Seeder
         app(CurrentCompany::class)->run($toko, function () use ($owner): void {
             $bandung = Branch::query()->create(['code' => 'BDG', 'name' => 'Cabang Bandung', 'address' => 'Jl. Asia Afrika No. 8, Bandung']);
             Warehouse::query()->create(['branch_id' => $bandung->id, 'code' => 'BDG-01', 'name' => 'Gudang Bandung']);
+            Warehouse::query()->create(['branch_id' => (int) Branch::query()->where('code', 'PST')->value('id'), 'code' => 'PST-02', 'name' => 'Gudang Grosir']);
 
             app(AddCompanyMemberAction::class)->execute($owner, [
                 'name' => 'Kasir Bandung',
@@ -131,8 +136,16 @@ class DemoSeeder extends Seeder
             // Audit log demo mencatat Owner sebagai pelaku (D-091), bukan "Sistem".
             auth()->setUser($owner);
 
+            $months = $this->historyMonths();
+            $historyStart = $months[0] ?? app(PeriodService::class)->today()->startOfMonth();
+            $cashier = User::query()->where('email', 'kasir@lumbungos.test')->sole();
+
             $this->seedJournals($owner, $bandung);
             $this->seedMasterData($bandung);
+            $this->enableVat();
+            $this->seedOpeningStock($owner, $historyStart);
+            $this->seedOpeningDocuments($owner, $historyStart);
+            (new DemoHistory($owner, $cashier))->run($months);
             $this->seedInventory($owner);
             $this->seedSales($owner);
             $this->seedPurchases($owner);
@@ -140,6 +153,95 @@ class DemoSeeder extends Seeder
             $this->seedBankAndImports($owner);
             $this->closePastPeriods($owner);
         });
+    }
+
+    /**
+     * Fase 12: bulan-bulan penuh sebelum bulan berjalan (paling banyak 5, tidak sebelum awal tahun buku) yang diisi
+     * riwayat transaksi; bersama bulan berjalan menjadi 6 bulan transaksi (D-108).
+     *
+     * @return list<CarbonImmutable>
+     */
+    private function historyMonths(): array
+    {
+        $current = app(PeriodService::class)->today()->startOfMonth();
+        $fiscalStart = FiscalYear::query()->orderBy('starts_on')->value('starts_on')->toImmutable()->startOfDay();
+        $months = [];
+
+        for ($i = 5; $i >= 1; $i--) {
+            $month = $current->subMonthsNoOverflow($i);
+
+            if ($month->greaterThanOrEqualTo($fiscalStart)) {
+                $months[] = $month;
+            }
+        }
+
+        return $months;
+    }
+
+    private function enableVat(): void
+    {
+        $taxes = app(TaxSettingsService::class);
+        $settings = $taxes->get();
+        $taxes->save(new TaxSettings(
+            isPkp: true,
+            pricesIncludeVat: false,
+            pphFinalUmkmEnabled: $settings->pphFinalUmkmEnabled,
+            defaultVatRateId: $settings->defaultVatRateId,
+            rounding: $settings->rounding,
+        ));
+    }
+
+    /**
+     * Saldo awal stok seluruh produk di gudang utama pada awal riwayat transaksi.
+     */
+    private function seedOpeningStock(User $owner, CarbonImmutable $date): void
+    {
+        $products = Product::query()->pluck('id', 'sku');
+        $pcs = (int) Unit::query()->where('code', 'PCS')->value('id');
+        $lines = [];
+
+        foreach (DemoCatalog::products() as $row) {
+            if ($row['service'] ?? false) {
+                continue;
+            }
+
+            $lines[] = ['product_id' => (int) $products[$row['sku']], 'unit_id' => $pcs, 'quantity' => (string) DemoHistory::openingQuantity($row), 'unit_cost' => (string) $row['cost']];
+        }
+
+        $opening = app(SaveStockAdjustmentAction::class)->execute($owner, [
+            'kind' => 'opening',
+            'date' => $date->toDateString(),
+            'warehouse_id' => (int) Warehouse::query()->where('code', 'UTAMA')->value('id'),
+            'notes' => 'Saldo awal stok gudang utama',
+            'lines' => $lines,
+        ]);
+        app(PostStockAdjustmentAction::class)->execute($owner, $opening);
+    }
+
+    /**
+     * Saldo awal piutang & utang dari pembukuan lama, tanggal awal riwayat transaksi.
+     */
+    private function seedOpeningDocuments(User $owner, CarbonImmutable $date): void
+    {
+        $branch = (int) Branch::query()->where('code', 'PST')->value('id');
+
+        app(PostSalesInvoiceAction::class)->execute($owner, app(SaveSalesInvoiceAction::class)->execute($owner, [
+            'kind' => 'opening',
+            'date' => $date->toDateString(),
+            'customer_id' => (int) Customer::query()->where('code', 'C-0002')->value('id'),
+            'branch_id' => $branch,
+            'reference' => 'Nota lama 0457',
+            'opening_amount' => '1250000',
+        ]));
+
+        app(PostPurchaseInvoiceAction::class)->execute($owner, app(SavePurchaseInvoiceAction::class)->execute($owner, [
+            'kind' => 'opening',
+            'date' => $date->toDateString(),
+            'supplier_id' => (int) Supplier::query()->where('code', 'S-0002')->value('id'),
+            'branch_id' => $branch,
+            'reference' => 'Nota UD-0098',
+            'opening_amount' => '800000',
+        ]));
     }
 
     /**
@@ -163,33 +265,44 @@ class DemoSeeder extends Seeder
         $account = fn (string $code): int => (int) Account::query()->where('code', $code)->value('id');
         $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
 
-        foreach ([
-            ['code' => 'UMUM', 'name' => 'Pelanggan Umum'],
-            ['code' => 'C-0001', 'name' => 'PT Sinar Jaya Abadi', 'npwp' => '01.234.567.8-901.000', 'phone' => '021-5550101', 'credit_limit' => '50000000', 'payment_term_days' => 30, 'is_pkp' => true],
-            ['code' => 'C-0002', 'name' => 'Warung Bu Tini', 'phone' => '0812-3456-7890', 'credit_limit' => '2000000', 'payment_term_days' => 7],
-        ] as $customer) {
+        foreach (DemoCatalog::customers() as $customer) {
+            unset($customer['branch']);
             app(SaveCustomerAction::class)->execute($customer);
         }
 
-        foreach ([
-            ['code' => 'S-0001', 'name' => 'CV Tani Makmur', 'contact_person' => 'Ibu Sari', 'phone' => '022-7770202', 'payment_term_days' => 14, 'is_pkp' => true],
-            ['code' => 'S-0002', 'name' => 'UD Sumber Rejeki', 'contact_person' => 'Pak Budi', 'payment_term_days' => 0],
-        ] as $supplier) {
+        foreach (DemoCatalog::suppliers() as $supplier) {
             app(SaveSupplierAction::class)->execute($supplier);
         }
 
-        $sembako = app(SaveProductCategoryAction::class)->execute(['name' => 'Sembako']);
-        $minuman = app(SaveProductCategoryAction::class)->execute(['name' => 'Minuman']);
-        $jasa = app(SaveProductCategoryAction::class)->execute(['name' => 'Jasa', 'sales_account_id' => $account('4-1000')]);
+        $categories = [];
 
-        foreach ([
-            ['sku' => 'BRS-5KG', 'name' => 'Beras Premium 5 kg', 'category_id' => $sembako->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '78000', 'last_purchase_price' => '70000', 'min_stock' => '20', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '4']]],
-            ['sku' => 'MNY-1L', 'name' => 'Minyak Goreng 1 L', 'category_id' => $sembako->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '18500', 'last_purchase_price' => '16200', 'min_stock' => '48', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '12']]],
-            ['sku' => 'AIR-600', 'name' => 'Air Mineral 600 ml', 'category_id' => $minuman->id, 'base_unit_id' => $unit('PCS'), 'sale_price' => '4000', 'last_purchase_price' => '2900', 'min_stock' => '96', 'conversions' => [['unit_id' => $unit('BOX'), 'ratio' => '24']]],
-            ['sku' => 'JS-ANTAR', 'name' => 'Jasa Antar Barang', 'type' => 'service', 'category_id' => $jasa->id, 'base_unit_id' => $unit('JAM'), 'sale_price' => '50000', 'is_vat_applicable' => true],
-        ] as $product) {
-            app(SaveProductAction::class)->execute(['type' => 'stock', ...$product]);
+        foreach (array_keys(DemoCatalog::CATEGORIES) as $name) {
+            $categories[$name] = app(SaveProductCategoryAction::class)->execute($name === 'Jasa' ? ['name' => $name, 'sales_account_id' => $account('4-1000')] : ['name' => $name]);
         }
+
+        foreach (DemoCatalog::products() as $row) {
+            $service = $row['service'] ?? false;
+
+            app(SaveProductAction::class)->execute([
+                'type' => $service ? 'service' : 'stock',
+                'sku' => $row['sku'],
+                'name' => $row['name'],
+                'category_id' => $categories[$row['category']]->id,
+                'base_unit_id' => $unit($service ? 'JAM' : 'PCS'),
+                'sale_price' => (string) $row['price'],
+                'last_purchase_price' => $service ? null : (string) $row['cost'],
+                'min_stock' => $service ? null : (string) $row['min'],
+                'conversions' => $row['box'] === null ? [] : [['unit_id' => $unit('BOX'), 'ratio' => (string) $row['box']]],
+            ]);
+        }
+
+        app(SaveCashBankAccountAction::class)->execute([
+            'type' => 'cash',
+            'parent_id' => $account('1-1100'),
+            'code' => '1-1103',
+            'name' => 'Kas Cabang Bandung',
+            'branch_id' => $bandung->id,
+        ]);
 
         app(SaveCashBankAccountAction::class)->execute([
             'type' => 'bank',
@@ -220,19 +333,6 @@ class DemoSeeder extends Seeder
         $today = app(PeriodService::class)->today();
         $day = fn (int $day): string => min($today->startOfMonth()->addDays($day - 1), $today)->toDateString();
         $main = (int) Warehouse::query()->orderBy('id')->value('id');
-
-        $opening = app(SaveStockAdjustmentAction::class)->execute($owner, [
-            'kind' => 'opening',
-            'date' => $today->startOfMonth()->toDateString(),
-            'warehouse_id' => $main,
-            'notes' => 'Saldo awal stok gudang utama',
-            'lines' => [
-                ['product_id' => $product('BRS-5KG')->id, 'unit_id' => $unit('PCS'), 'quantity' => '120', 'unit_cost' => '70000'],
-                ['product_id' => $product('MNY-1L')->id, 'unit_id' => $unit('BOX'), 'quantity' => '20', 'unit_cost' => '190000'],
-                ['product_id' => $product('AIR-600')->id, 'unit_id' => $unit('BOX'), 'quantity' => '15', 'unit_cost' => '69600'],
-            ],
-        ]);
-        app(PostStockAdjustmentAction::class)->execute($owner, $opening);
 
         $transfer = app(SaveStockTransferAction::class)->execute($owner, [
             'date' => $day(2),
@@ -267,16 +367,6 @@ class DemoSeeder extends Seeder
      */
     private function seedSales(User $owner): void
     {
-        $taxes = app(TaxSettingsService::class);
-        $settings = $taxes->get();
-        $taxes->save(new TaxSettings(
-            isPkp: true,
-            pricesIncludeVat: false,
-            pphFinalUmkmEnabled: $settings->pphFinalUmkmEnabled,
-            defaultVatRateId: $settings->defaultVatRateId,
-            rounding: $settings->rounding,
-        ));
-
         $customer = fn (string $code): int => (int) Customer::query()->where('code', $code)->value('id');
         $product = fn (string $sku): Product => Product::query()->where('sku', $sku)->firstOrFail();
         $unit = fn (string $code): int => (int) Unit::query()->where('code', $code)->value('id');
@@ -289,15 +379,6 @@ class DemoSeeder extends Seeder
         $branch = (int) Warehouse::query()->whereKey($main)->value('branch_id');
         $save = app(SaveSalesInvoiceAction::class);
         $post = app(PostSalesInvoiceAction::class);
-
-        $post->execute($owner, $save->execute($owner, [
-            'kind' => 'opening',
-            'date' => $today->startOfMonth()->toDateString(),
-            'customer_id' => $customer('C-0002'),
-            'branch_id' => $branch,
-            'reference' => 'Nota lama 0457',
-            'opening_amount' => '1250000',
-        ]));
 
         $credit = $post->execute($owner, $save->execute($owner, [
             'kind' => 'credit',
@@ -467,15 +548,6 @@ class DemoSeeder extends Seeder
         $save = app(SavePurchaseInvoiceAction::class);
         $post = app(PostPurchaseInvoiceAction::class);
 
-        $post->execute($owner, $save->execute($owner, [
-            'kind' => 'opening',
-            'date' => $today->startOfMonth()->toDateString(),
-            'supplier_id' => $supplier('S-0002'),
-            'branch_id' => $branch,
-            'reference' => 'Nota UD-0098',
-            'opening_amount' => '800000',
-        ]));
-
         $credit = $post->execute($owner, $save->execute($owner, [
             'kind' => 'credit',
             'date' => $day(10),
@@ -593,6 +665,7 @@ class DemoSeeder extends Seeder
             ->whereBetween('journal_lines.date', [$start->toDateString(), $today->toDateString()])
             ->orderBy('journal_lines.date')
             ->orderBy('journal_lines.id')
+            ->with('journal')
             ->get();
 
         $balance = app(ReconciliationService::class)->bookBalance($mandiri->account_id, $start->subDay());

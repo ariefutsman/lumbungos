@@ -50,6 +50,7 @@ return [
         'download' => 'Unduh',
         'failed_title' => 'Ekspor laporan gagal',
         'failed_body' => 'Terjadi kesalahan saat menyiapkan laporan. Coba lagi atau hubungi admin.',
+        'pruned' => ':count file ekspor kedaluwarsa dihapus.',
     ],
 
     'errors' => [
