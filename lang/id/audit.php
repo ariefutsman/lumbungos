@@ -39,6 +39,8 @@ return [
         'restored' => 'Dipulihkan',
         'posted' => 'Diposting',
         'voided' => 'Di-void',
+        'closed' => 'Ditutup',
+        'reopened' => 'Dibuka kembali',
         'note' => 'Catatan',
     ],
 

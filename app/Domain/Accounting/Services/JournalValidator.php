@@ -106,7 +106,7 @@ final class JournalValidator
 
         // Global scope membatasi ke perusahaan aktif: akun perusahaan lain dianggap tidak ada.
         $accounts = Account::query()->whereKey($ids)->get()->keyBy('id');
-        $blocked = in_array($origin, [JournalOrigin::Manual, JournalOrigin::OpeningBalance], true)
+        $blocked = in_array($origin, [JournalOrigin::Manual, JournalOrigin::OpeningBalance, JournalOrigin::PphFinalUmkm], true)
             ? $this->mappings->accountId(AccountMappingKey::CurrentYearEarnings)
             : null;
 
@@ -123,8 +123,8 @@ final class JournalValidator
                 throw AccountingException::make('line_account_header', ['line' => $row, 'account' => $account->label()]);
             }
 
-            // Jurnal pembalik tetap boleh memakai akun yang sudah dinonaktifkan agar void selalu bisa dilakukan.
-            if ($forPosting && $origin !== JournalOrigin::Reversal && ! $account->is_active) {
+            // Jurnal pembalik & penutup tetap boleh memakai akun yang sudah dinonaktifkan agar void/tutup tahun selalu bisa dilakukan.
+            if ($forPosting && ! in_array($origin, [JournalOrigin::Reversal, JournalOrigin::Closing], true) && ! $account->is_active) {
                 throw AccountingException::make('line_account_inactive', ['line' => $row, 'account' => $account->label()]);
             }
 

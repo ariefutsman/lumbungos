@@ -9,6 +9,7 @@ use App\Domain\Period\Models\FiscalYear;
 use App\Filament\Resources\FiscalYears\Pages\ListFiscalYears;
 use App\Filament\Resources\FiscalYears\Pages\ViewFiscalYear;
 use App\Filament\Resources\FiscalYears\RelationManagers\PeriodsRelationManager;
+use App\Filament\Resources\Journals\JournalResource;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
@@ -61,6 +62,13 @@ class FiscalYearResource extends Resource
                         ->badge()
                         ->formatStateUsing(fn (PeriodStatus $state): string => $state->label())
                         ->color(fn (PeriodStatus $state): string => $state->color()),
+                    TextEntry::make('closer.name')->label(__('accounting.fiscal_year.closed_by'))->placeholder('–'),
+                    TextEntry::make('closed_at')->label(__('accounting.fiscal_year.closed_at'))->dateTime('d/m/Y H:i')->placeholder('–'),
+                    TextEntry::make('closingJournal.number')
+                        ->label(__('accounting.fiscal_year.closing_journal'))
+                        ->placeholder('–')
+                        ->url(fn (FiscalYear $record): ?string => $record->closing_journal_id === null ? null : JournalResource::getUrl('view', ['record' => $record->closing_journal_id])),
+                    TextEntry::make('reopen_reason')->label(__('accounting.fiscal_year.reopen_reason'))->placeholder('–'),
                 ]),
         ]);
     }

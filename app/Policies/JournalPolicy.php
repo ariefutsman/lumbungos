@@ -11,7 +11,8 @@ use App\Domain\Tenancy\Services\BranchAccess;
 use App\Models\User;
 
 /**
- * Jurnal umum: Owner & Akuntan (PRD 5). Void hanya untuk jurnal posted yang bukan pembalik dan bukan dari dokumen.
+ * Jurnal umum: Owner & Akuntan (PRD 5). Void hanya untuk jurnal posted yang bukan pembalik, bukan dari dokumen,
+ * dan bukan jurnal penutup (dibalik lewat buka kembali tahun buku).
  */
 class JournalPolicy
 {
@@ -37,7 +38,7 @@ class JournalPolicy
 
     public function delete(User $user, Journal $journal): bool
     {
-        return $this->update($user, $journal);
+        return $user->can(Permission::JournalCreate->value) && $journal->isDeletable() && $this->inBranch($user, $journal);
     }
 
     public function deleteAny(User $user): bool
@@ -54,7 +55,7 @@ class JournalPolicy
     {
         return $user->can(Permission::JournalVoid->value)
             && $journal->isPosted()
-            && ! in_array($journal->origin, [JournalOrigin::Reversal, JournalOrigin::Document], true)
+            && ! in_array($journal->origin, [JournalOrigin::Reversal, JournalOrigin::Document, JournalOrigin::Closing], true)
             && $this->inBranch($user, $journal);
     }
 

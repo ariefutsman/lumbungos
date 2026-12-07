@@ -12,6 +12,7 @@ use App\Domain\Accounting\Enums\JournalStatus;
 use App\Domain\Accounting\Exceptions\AccountingException;
 use App\Domain\Accounting\Models\Journal;
 use App\Domain\Accounting\Models\JournalLine;
+use App\Domain\Period\Models\Period;
 use App\Domain\Period\Services\PeriodService;
 use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Models\User;
@@ -117,9 +118,30 @@ final class JournalService
      */
     public function post(Journal $journal, ?User $actor = null): Journal
     {
+        return $this->postInto($journal, $actor, null);
+    }
+
+    /**
+     * Jurnal penutup tahunan (PRD 11.3): dibuat & diposting ke periode terakhir tahun buku walaupun periode itu
+     * sudah ditutup. Hanya dipanggil oleh proses tutup tahun yang sudah memegang kunci tahun buku.
+     */
+    public function recordClosing(JournalEntry $entry, Period $period, ?User $actor = null): Journal
+    {
+        if ($entry->origin !== JournalOrigin::Closing) {
+            throw AccountingException::make('closing_origin_required');
+        }
+
+        return DB::transaction(fn (): Journal => $this->postInto($this->createDraft($entry), $actor, $period));
+    }
+
+    /**
+     * @param  Period|null  $closedPeriod  periode tujuan jurnal penutup; null = periode harus terbuka
+     */
+    private function postInto(Journal $journal, ?User $actor, ?Period $closedPeriod): Journal
+    {
         $this->ensureWritable();
 
-        return DB::transaction(function () use ($journal, $actor): Journal {
+        return DB::transaction(function () use ($journal, $actor, $closedPeriod): Journal {
             $locked = $this->lock($journal);
 
             if (! $locked->isDraft()) {
@@ -135,7 +157,7 @@ final class JournalService
 
             $branch = $this->validator->validateBranch($locked->branch_id, $locked->origin);
             $this->validator->validateLines($lines, $locked->origin, forPosting: true);
-            $period = $this->periods->openPeriodFor($locked->date);
+            $period = $closedPeriod === null ? $this->periods->openPeriodFor($locked->date) : $this->closingPeriod($locked, $closedPeriod);
 
             $locked->forceFill([
                 'status' => JournalStatus::Posted,
@@ -212,6 +234,16 @@ final class JournalService
 
             return $reversal;
         });
+    }
+
+    private function closingPeriod(Journal $journal, Period $period): Period
+    {
+        if ($journal->origin !== JournalOrigin::Closing
+            || $journal->date->toDateString() !== $period->ends_on->toDateString()) {
+            throw AccountingException::make('closing_origin_required');
+        }
+
+        return $period;
     }
 
     private function lock(Journal $journal): Journal

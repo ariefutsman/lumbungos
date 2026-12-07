@@ -69,7 +69,13 @@ final class PeriodService
      */
     public function openPeriodFor(DateTimeInterface $date): Period
     {
-        $period = $this->periodFor($date);
+        // Kunci bersama: tutup bulan (FOR UPDATE) menunggu posting yang sedang berjalan di periode itu, dan sebaliknya.
+        $day = CarbonImmutable::instance($date)->toDateString();
+        $period = Period::query()
+            ->where('starts_on', '<=', $day)
+            ->where('ends_on', '>=', $day)
+            ->sharedLock()
+            ->first();
 
         if ($period === null) {
             throw AccountingException::make('period_missing', ['date' => CarbonImmutable::instance($date)->format('d/m/Y')]);

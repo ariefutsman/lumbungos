@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Tax;
 
+use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Models\Account;
 use App\Domain\Tax\Actions\UpdateTaxSettingsAction;
 use App\Domain\Tax\DTOs\TaxRounding;
 use App\Domain\Tax\Enums\TaxRoundingMode;
@@ -73,6 +75,7 @@ class TaxSettings extends Page
             'is_pkp' => $settings->isPkp,
             'prices_include_vat' => $settings->pricesIncludeVat,
             'pph_final_umkm_enabled' => $settings->pphFinalUmkmEnabled,
+            'pph_final_umkm_revenue_account_ids' => app(TaxSettingsService::class)->pphFinalUmkmRevenueAccountIds(),
             'default_vat_rate_id' => $settings->defaultVatRateId,
             'rounding_mode' => $settings->rounding->mode->value,
             'rounding_precision' => $settings->rounding->precision,
@@ -108,7 +111,22 @@ class TaxSettings extends Page
                             ->helperText(__('tax.settings.help.prices_include_vat')),
                         Toggle::make('pph_final_umkm_enabled')
                             ->label(__('tax.settings.fields.pph_final_umkm_enabled'))
-                            ->helperText(__('tax.settings.help.pph_final_umkm_enabled')),
+                            ->helperText(__('tax.settings.help.pph_final_umkm_enabled'))
+                            ->live(),
+                        Select::make('pph_final_umkm_revenue_account_ids')
+                            ->label(__('tax.settings.fields.pph_final_umkm_revenue_accounts'))
+                            ->helperText(__('tax.settings.help.pph_final_umkm_revenue_accounts'))
+                            ->multiple()
+                            ->options(fn (): array => Account::query()
+                                ->where('type', AccountType::Revenue->value)
+                                ->where('is_header', false)
+                                ->orderBy('code')
+                                ->get()
+                                ->mapWithKeys(fn (Account $account): array => [$account->id => $account->label()])
+                                ->all())
+                            ->required(fn (Get $get): bool => (bool) $get('pph_final_umkm_enabled'))
+                            ->visible(fn (Get $get): bool => (bool) $get('pph_final_umkm_enabled'))
+                            ->native(false),
                     ]),
                 Section::make(__('tax.settings.sections.rounding'))
                     ->description(__('tax.settings.help.rounding'))

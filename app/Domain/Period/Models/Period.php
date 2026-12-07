@@ -8,10 +8,12 @@ use App\Domain\Audit\Concerns\LogsModelActivity;
 use App\Domain\Period\Enums\PeriodStatus;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Concerns\Blameable;
+use App\Models\User;
 use App\Support\Formatting\TanggalIndonesia;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Periode bulanan (PRD 11.1). Periode tertutup menolak transaksi baru/ubah/batal.
@@ -22,6 +24,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property PeriodStatus $status
+ * @property CarbonImmutable|null $closed_at
+ * @property int|null $closed_by
+ * @property CarbonImmutable|null $reopened_at
+ * @property int|null $reopened_by
+ * @property string|null $reopen_reason
  */
 class Period extends Model
 {
@@ -50,6 +57,7 @@ class Period extends Model
             'ends_on' => 'immutable_date',
             'status' => PeriodStatus::class,
             'closed_at' => 'immutable_datetime',
+            'reopened_at' => 'immutable_datetime',
         ];
     }
 
@@ -69,5 +77,34 @@ class Period extends Model
     public function label(): string
     {
         return TanggalIndonesia::period($this->starts_on);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function closer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function reopener(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reopened_by');
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === PeriodStatus::Closed;
+    }
+
+    /**
+     * @return HasMany<PeriodBalance, $this>
+     */
+    public function balances(): HasMany
+    {
+        return $this->hasMany(PeriodBalance::class);
     }
 }

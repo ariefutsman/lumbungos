@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Domain\Accounting\Enums;
 
 /**
- * Kunci akun default per perusahaan (PRD 6.3). `purchase_expense` tambahan Fase 6 (D-071).
+ * Kunci akun default per perusahaan (PRD 6.3). `purchase_expense` tambahan Fase 6 (D-071);
+ * `tax_expense`, `owner_capital`, `owner_drawing` tambahan Fase 10 (D-097).
  */
 enum AccountMappingKey: string
 {
@@ -31,6 +32,9 @@ enum AccountMappingKey: string
     case OpeningBalanceEquity = 'opening_balance_equity';
     case BankCharges = 'bank_charges';
     case PurchaseExpense = 'purchase_expense';
+    case TaxExpense = 'tax_expense';
+    case OwnerCapital = 'owner_capital';
+    case OwnerDrawing = 'owner_drawing';
 
     public function label(): string
     {
@@ -65,6 +69,9 @@ enum AccountMappingKey: string
             self::OpeningBalanceEquity => '3-9000',
             self::BankCharges => '6-6000',
             self::PurchaseExpense => '6-9000',
+            self::TaxExpense => '6-7000',
+            self::OwnerCapital => '3-1000',
+            self::OwnerDrawing => '3-2000',
         };
     }
 
@@ -81,8 +88,9 @@ enum AccountMappingKey: string
             self::AccountsPayable, self::VatOut, self::Pph21Payable, self::Pph23Payable, self::Pph42Payable,
             self::PphFinalUmkmPayable, self::CustomerDeposit => [AccountType::Liability],
             self::Cogs, self::InventoryAdjustment => [AccountType::Cogs, AccountType::Expense],
-            self::RetainedEarnings, self::CurrentYearEarnings, self::OpeningBalanceEquity => [AccountType::Equity],
-            self::BankCharges => [AccountType::Expense, AccountType::OtherExpense],
+            self::RetainedEarnings, self::CurrentYearEarnings, self::OpeningBalanceEquity,
+            self::OwnerCapital, self::OwnerDrawing => [AccountType::Equity],
+            self::BankCharges, self::TaxExpense => [AccountType::Expense, AccountType::OtherExpense],
             self::PurchaseExpense => [AccountType::Expense, AccountType::OtherExpense, AccountType::Cogs],
         };
     }

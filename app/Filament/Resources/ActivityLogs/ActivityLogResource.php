@@ -174,7 +174,8 @@ class ActivityLogResource extends Resource
     {
         return match ($event) {
             'created' => 'success',
-            'posted' => 'info',
+            'posted', 'closed' => 'info',
+            'reopened' => 'warning',
             'voided', 'deleted' => 'danger',
             'updated' => 'warning',
             default => 'gray',

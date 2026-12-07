@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Tax\Actions;
 
+use App\Domain\Accounting\Enums\AccountType;
+use App\Domain\Accounting\Models\Account;
 use App\Domain\Tax\DTOs\TaxRounding;
 use App\Domain\Tax\DTOs\TaxSettings;
 use App\Domain\Tax\Enums\TaxRoundingMode;
@@ -54,7 +56,39 @@ final class UpdateTaxSettingsAction
 
             $this->settings->save($settings);
 
+            if (array_key_exists('pph_final_umkm_revenue_account_ids', $data)) {
+                $this->settings->savePphFinalUmkmRevenueAccountIds($this->revenueAccounts($data['pph_final_umkm_revenue_account_ids'], $settings->pphFinalUmkmEnabled));
+            }
+
             return $settings;
         });
+    }
+
+    /**
+     * Akun dasar omzet PPh Final UMKM: akun detail bertipe pendapatan; wajib bila skema aktif.
+     *
+     * @return list<int>
+     */
+    private function revenueAccounts(mixed $value, bool $required): array
+    {
+        $ids = array_values(array_unique(array_map('intval', array_filter((array) $value, 'is_numeric'))));
+
+        if ($required && $ids === []) {
+            throw TaxException::make('pph_final_umkm_accounts_required');
+        }
+
+        $valid = Account::query()
+            ->whereKey($ids)
+            ->where('is_header', false)
+            ->where('type', AccountType::Revenue->value)
+            ->count();
+
+        if ($valid !== count($ids)) {
+            throw TaxException::make('pph_final_umkm_accounts_invalid');
+        }
+
+        sort($ids);
+
+        return $ids;
     }
 }

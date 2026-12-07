@@ -42,6 +42,9 @@ class PeriodsRelationManager extends RelationManager
                     ->badge()
                     ->formatStateUsing(fn (PeriodStatus $state): string => $state->label())
                     ->color(fn (PeriodStatus $state): string => $state->color()),
+                TextColumn::make('closer.name')->label(__('accounting.fiscal_year.closed_by'))->placeholder('–'),
+                TextColumn::make('closed_at')->label(__('accounting.fiscal_year.closed_at'))->dateTime('d/m/Y H:i')->placeholder('–'),
+                TextColumn::make('reopen_reason')->label(__('accounting.fiscal_year.reopen_reason'))->placeholder('–')->wrap(),
             ]);
     }
 }

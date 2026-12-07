@@ -30,7 +30,10 @@ use App\Domain\Inventory\Actions\SaveStockOpnameAction;
 use App\Domain\Inventory\Actions\SaveStockTransferAction;
 use App\Domain\Inventory\Models\Product;
 use App\Domain\Inventory\Models\Unit;
+use App\Domain\Period\Actions\ClosePeriodAction;
+use App\Domain\Period\Enums\PeriodStatus;
 use App\Domain\Period\Models\FiscalYear;
+use App\Domain\Period\Models\Period;
 use App\Domain\Period\Services\PeriodService;
 use App\Domain\Purchasing\Actions\PostPurchaseInvoiceAction;
 use App\Domain\Purchasing\Actions\PostPurchaseReturnAction;
@@ -135,7 +138,24 @@ class DemoSeeder extends Seeder
             $this->seedPurchases($owner);
             $this->seedCash($owner, $bandung);
             $this->seedBankAndImports($owner);
+            $this->closePastPeriods($owner);
         });
+    }
+
+    /**
+     * Fase 10: semua bulan sebelum bulan berjalan sudah ditutup, sehingga bulan berjalan menjadi periode berikutnya
+     * di halaman Tutup Buku.
+     */
+    private function closePastPeriods(User $owner): void
+    {
+        $monthStart = app(PeriodService::class)->today()->startOfMonth()->toDateString();
+
+        Period::query()
+            ->where('status', PeriodStatus::Open->value)
+            ->where('ends_on', '<', $monthStart)
+            ->orderBy('starts_on')
+            ->get()
+            ->each(fn (Period $period) => app(ClosePeriodAction::class)->execute($owner, $period));
     }
 
     private function seedMasterData(Branch $bandung): void

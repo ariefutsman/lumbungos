@@ -26,6 +26,7 @@ use Tests\Concerns\InteractsWithBank;
 use Tests\Concerns\InteractsWithCash;
 use Tests\Concerns\InteractsWithImport;
 use Tests\Concerns\InteractsWithInventory;
+use Tests\Concerns\InteractsWithPeriods;
 use Tests\Concerns\InteractsWithPurchasing;
 use Tests\Concerns\InteractsWithSales;
 
@@ -35,6 +36,7 @@ abstract class TestCase extends BaseTestCase
     use InteractsWithCash;
     use InteractsWithImport;
     use InteractsWithInventory;
+    use InteractsWithPeriods;
     use InteractsWithPurchasing;
     use InteractsWithSales;
 

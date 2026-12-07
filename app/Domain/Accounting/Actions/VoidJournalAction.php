@@ -28,6 +28,10 @@ final class VoidJournalAction
             throw AccountingException::make('void_document_journal');
         }
 
+        if ($journal->origin === JournalOrigin::Closing) {
+            throw AccountingException::make('void_closing_journal');
+        }
+
         return $this->journals->reverse($journal, $reason, $actor);
     }
 }

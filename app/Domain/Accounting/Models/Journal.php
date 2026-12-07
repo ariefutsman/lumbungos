@@ -166,6 +166,11 @@ class Journal extends Model
         return $this->isDraft() && $this->origin === JournalOrigin::Manual;
     }
 
+    public function isDeletable(): bool
+    {
+        return $this->isDraft() && $this->origin->isDeletableDraft();
+    }
+
     /**
      * Jurnal yang masuk buku besar (posted dan void; void dinetralkan oleh pembaliknya).
      *

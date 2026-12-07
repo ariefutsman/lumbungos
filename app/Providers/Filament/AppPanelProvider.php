@@ -6,6 +6,7 @@ namespace App\Providers\Filament;
 
 use App\Domain\Tenancy\Models\Company;
 use App\Filament\Pages\Accounting\AccountMappings;
+use App\Filament\Pages\Accounting\ClosingPage;
 use App\Filament\Pages\Accounting\OpeningBalances;
 use App\Filament\Pages\Auth\Register;
 use App\Filament\Pages\CashBank\BankReconciliationPage;
@@ -110,6 +111,7 @@ class AppPanelProvider extends PanelProvider
                 PayableAging::class,
                 CashBalances::class,
                 BankReconciliationPage::class,
+                ClosingPage::class,
                 ImportData::class,
                 SalesSettings::class,
             ])

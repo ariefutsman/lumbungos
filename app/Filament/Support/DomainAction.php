@@ -9,6 +9,7 @@ use App\Domain\CashBank\Exceptions\BankException;
 use App\Domain\CashBank\Exceptions\CashBankException;
 use App\Domain\Import\Exceptions\ImportException;
 use App\Domain\Inventory\Exceptions\InventoryException;
+use App\Domain\Period\Exceptions\PeriodException;
 use App\Domain\Purchasing\Exceptions\PurchasingException;
 use App\Domain\Sales\Exceptions\SalesException;
 use App\Domain\Shared\Exceptions\MasterDataException;
@@ -38,7 +39,7 @@ final class DomainAction
     {
         try {
             return $callback();
-        } catch (BankException|CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|ImportException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
+        } catch (BankException|CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|ImportException|PeriodException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()
                 ->title($exception->getMessage())

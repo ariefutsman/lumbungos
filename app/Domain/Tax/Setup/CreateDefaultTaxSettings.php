@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tax\Setup;
 
+use App\Domain\Accounting\Models\Account;
 use App\Domain\Tax\DTOs\TaxSettings;
 use App\Domain\Tax\Models\TaxRate;
 use App\Domain\Tax\Services\TaxSettingsService;
@@ -18,6 +19,9 @@ use App\Models\User;
  */
 final class CreateDefaultTaxSettings implements CompanySetupStep
 {
+    /** @var list<string> */
+    public const PPH_FINAL_UMKM_REVENUE_CODES = ['4-1000', '4-2000'];
+
     public function __construct(private readonly TaxSettingsService $settings) {}
 
     public function run(Company $company, User $owner): void
@@ -30,6 +34,17 @@ final class CreateDefaultTaxSettings implements CompanySetupStep
             $this->settings->save(new TaxSettings(
                 defaultVatRateId: TaxRate::query()->where('code', 'PPN12')->value('id'),
             ));
+        }
+
+        // Dasar omzet PPh Final UMKM bawaan: Penjualan & Pendapatan Jasa dari template COA (D-099).
+        if (! $this->settings->hasPphFinalUmkmRevenueAccounts()) {
+            $this->settings->savePphFinalUmkmRevenueAccountIds(Account::query()
+                ->whereIn('code', self::PPH_FINAL_UMKM_REVENUE_CODES)
+                ->where('is_header', false)
+                ->orderBy('code')
+                ->pluck('id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all());
         }
     }
 

@@ -43,8 +43,8 @@ class AccountMappings extends Page
         'sales' => [Key::SalesRevenue, Key::SalesReturn, Key::SalesDiscount, Key::AccountsReceivable, Key::CustomerDeposit],
         'purchasing' => [Key::AccountsPayable, Key::SupplierDeposit, Key::PurchaseExpense],
         'inventory' => [Key::Inventory, Key::Cogs, Key::InventoryAdjustment],
-        'tax' => [Key::VatIn, Key::VatOut, Key::Pph21Payable, Key::Pph23Payable, Key::Pph42Payable, Key::PphFinalUmkmPayable, Key::PrepaidTaxPph23],
-        'equity' => [Key::RetainedEarnings, Key::CurrentYearEarnings, Key::OpeningBalanceEquity],
+        'tax' => [Key::VatIn, Key::VatOut, Key::Pph21Payable, Key::Pph23Payable, Key::Pph42Payable, Key::PphFinalUmkmPayable, Key::PrepaidTaxPph23, Key::TaxExpense],
+        'equity' => [Key::RetainedEarnings, Key::CurrentYearEarnings, Key::OpeningBalanceEquity, Key::OwnerCapital, Key::OwnerDrawing],
         'other' => [Key::BankCharges],
     ];
 

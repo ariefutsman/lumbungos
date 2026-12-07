@@ -379,8 +379,41 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Impor konversi satuan produk dan pembaruan (overwrite) data master lewat impor → bila diminta.
 - Perusahaan yang dibuat sebelum Fase 9 belum punya preset profil & aturan bank (bisa dibuat manual).
 
+## Fase 10 — Tutup Buku ✅ Selesai (7 Des 2026)
+
+### Selesai
+- **Database:** tabel `period_balances` (snapshot per periode, cabang, akun; DECIMAL(20,2)); kolom buka kembali (`reopened_at`, `reopened_by`, `reopen_reason`) di periode & tahun buku, `fiscal_years.closing_journal_id`; asal jurnal `closing` dan `pph_final_umkm`; akun default `tax_expense`, `owner_capital`, `owner_drawing` dan pengaturan akun dasar omzet PPh Final UMKM diisi untuk perusahaan lama. Migration bisa di-rollback.
+- **Domain** (`app/Domain/Period`, D-097 s.d. D-099):
+  - `PeriodChecklistService` (🔒 urutan, sudah berakhir, draft, integritas jurnal & neraca saldo, hitung ulang stok; ⚠️ hitung ulang gagal, rekonsiliasi bank, PPh Final UMKM), `PeriodBalanceSnapshot`, `YearClosingService` (pratinjau & baris jurnal penutup per cabang), `PphFinalUmkmCalculator`, `ClosingSettings`.
+  - Action: `ClosePeriodAction`, `ReopenPeriodAction`, `CloseFiscalYearAction`, `ReopenFiscalYearAction`, `CreatePphFinalUmkmJournalAction`, `UpdateClosingSettingsAction`.
+  - `JournalService::recordClosing` (satu-satunya jalur posting ke periode tertutup), posting mengunci periode `FOR SHARE`; event audit **Ditutup** / **Dibuka kembali**.
+- **UI Filament:**
+  - Jurnal & Buku Besar → **Tutup Buku**: checklist periode berikutnya dengan tautan ke draft/rekening bank, tombol Tutup bulan, Buat jurnal PPh Final UMKM, Pengaturan tutup tahun (Prive → Modal), tabel tahun buku (laba bersih, Tutup tahun dengan pratinjau jurnal penutup, Buka kembali tahun), tabel periode tertutup (Buka kembali dengan alasan).
+  - Tahun Buku: siapa & kapan ditutup, tautan jurnal penutup, alasan dibuka kembali, tombol ke halaman Tutup Buku.
+  - Pengaturan Pajak: pilihan akun dasar omzet PPh Final UMKM. Akun Default: Beban pajak, Modal pemilik, Prive.
+- **Policy:** `PeriodPolicy` (close, reopen), `FiscalYearPolicy` (close, reopen); jurnal penutup tidak bisa di-void dari Jurnal Umum; draft PPh Final UMKM bisa dihapus/diposting tetapi tidak diedit.
+- **Data demo:** Januari–November 2026 Toko Maju Jaya sudah ditutup (snapshot tersimpan); Desember menjadi periode berikutnya dengan checklist yang menunjukkan draft dan rekonsiliasi bank.
+- **Test:** 850 test lulus (3.141 asersi) di PostgreSQL (paralel 6 proses); Pint bersih.
+
+### Acceptance Criteria Fase 10
+| AC | Status | Bukti |
+|---|---|---|
+| Setelah tutup tahun, saldo pendapatan & beban tahun baru = 0 | ✅ | `tests/Feature/Period/YearClosingTest.php`: neraca saldo per 31/01/2027 tanpa akun pendapatan/HPP/beban/lain-lain; transaksi tahun baru mulai dari nol |
+| Laba Ditahan bertambah sebesar laba bersih | ✅ | laba bersih 2.800.000 (Pusat +3.000.000, Bandung −200.000) masuk Laba Ditahan per cabang; opsi Prive → Modal; tutup ulang setelah koreksi mengubah Laba Ditahan |
+| Neraca tetap seimbang | ✅ | neraca saldo seimbang setelah tutup tahun; jurnal penutup seimbang di pratinjau |
+| Tutup bulanan dengan checklist & snapshot `period_balances` | ✅ | `MonthClosingTest.php`: snapshot per cabang = neraca saldo, urutan, belum berakhir, draft, jurnal tidak seimbang, hitung ulang stok, peringatan; skenario 15.7 (transaksi di bulan tertutup ditolak) |
+| Buka kembali (Owner) | ✅ | alasan wajib, periode sesudahnya ikut dibuka, snapshot dihapus, audit log; Akuntan/Admin/Kasir ditolak; buka kembali tahun membalik jurnal penutup |
+| Jurnal otomatis PPh Final UMKM (draft) | ✅ | `PphFinalUmkmTest.php`: omzet bruto (void/pembalik/retur/pendapatan lain tidak dihitung), pembulatan, per cabang, hitung ulang draft, tidak ganda, draft memblokir tutup bulan |
+| UI & akses | ✅ | `ClosingUiTest.php`: tutup bulan, buka kembali, tutup & buka tahun, PPh, pengaturan, akses per peran |
+| `php artisan test` hijau & Pint bersih | ✅ | 850 lulus; Pint passed |
+
+### Belum / ditunda
+- Laporan memakai `period_balances` dan Laba Rugi mengabaikan jurnal penutup → Fase 11 (D-098).
+- Rekap PPh Final UMKM per bulan (PRD 9.4) → Fase 11.
+- Definisi omzet bruto PPh Final UMKM wajib diverifikasi konsultan pajak klien (D-099).
+
 ## Langkah berikutnya
-Fase 10 — Tutup Buku (PRD Bagian 11 dan 14).
+Fase 11 — Laporan & Dashboard (PRD Bagian 12 dan 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

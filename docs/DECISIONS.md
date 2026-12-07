@@ -596,3 +596,31 @@ Format: tanggal · fase · keputusan · alasan.
 - "Bank belum di buku" = baris `unmatched` sampai tanggal itu (baris diabaikan tidak dihitung). "Buku belum di bank" = kandidat jurnal yang belum dicocokkan sejak tanggal rekening koran pertama sampai tanggal itu.
 - Rekonsiliasi hanya bisa **disimpan bila selisih 0**, satu per akun per tanggal.
 - **Status:** disetujui pemilik proyek.
+
+### D-097 · Tutup bulan & buka kembali periode
+- Periode ditutup **berurutan** (semua periode sebelumnya, termasuk tahun buku sebelumnya, harus sudah tertutup) dan **baru bisa ditutup setelah berakhir** (akhir periode < hari ini menurut zona waktu perusahaan). Aturan kedua tidak tertulis di PRD; dipilih sebagai opsi paling aman.
+- Checklist 🔒 (memblokir): periode sebelumnya tertutup, periode sudah berakhir, tidak ada dokumen/jurnal **draft** bertanggal di periode itu (13 jenis dokumen + jurnal; daftar beserta tautannya ditampilkan, user menghapus/memposting/mengubah tanggalnya sendiri — tidak ada hapus massal), semua jurnal posted/void di periode itu seimbang dan neraca saldo per akhir periode seimbang, tidak ada hitung ulang biaya rata-rata berstatus pending/running dengan tanggal mulai ≤ akhir periode.
+- Checklist ⚠️ (peringatan): hitung ulang biaya rata-rata yang **gagal**; rekening bank yang punya mutasi impor tetapi masih ada mutasi belum cocok sampai akhir periode atau belum ada rekonsiliasi tersimpan bertanggal di bulan itu; jurnal PPh Final UMKM bulan itu belum ada (hanya bila skema aktif).
+- Tutup: snapshot `period_balances` per cabang per akun (mutasi debit/kredit bulan itu + saldo akhir kumulatif debit − kredit, baris nol tidak disimpan), status `closed`, `closed_at`/`closed_by`.
+- Buka kembali: hanya Owner (`period.reopen`), alasan wajib. Semua periode sesudahnya yang tertutup ikut dibuka; snapshot dihapus; `reopened_at/by` dan `reopen_reason` disimpan. Periode di tahun buku yang sudah tutup tahun ditolak sampai tahunnya dibuka kembali.
+- Audit log: event **Ditutup** dan **Dibuka kembali** (alasan ikut tercatat) untuk periode dan tahun buku.
+- Posting mengambil kunci bersama (`FOR SHARE`) pada baris periode, sedangkan tutup/buka buku mengunci tahun buku & periode (`FOR UPDATE`), sehingga posting dan tutup bulan tidak bisa berjalan bersamaan.
+- **Status:** disetujui pemilik proyek.
+
+### D-098 · Tutup tahun & jurnal penutup
+- Hanya Owner (`period.close_year`). Syarat: 12 periode tertutup, tahun buku sebelumnya sudah tutup tahun.
+- Jurnal penutup (asal `closing`) bertanggal hari terakhir tahun buku, diposting langsung ke periode terakhir walaupun periode itu sudah ditutup (satu-satunya jalur: `JournalService::recordClosing`, tanggal wajib sama dengan akhir periode). Saldo **kumulatif** sampai akhir tahun setiap akun bertipe pendapatan, HPP, beban, pendapatan lain, dan beban lain dinolkan **per cabang**, lawannya Laba Ditahan (akun default `retained_earnings`) di cabang yang sama. Akun nonaktif tetap ikut ditutup.
+- Prive ke Modal: pengaturan `accounting.close_drawing_to_capital` (bawaan **nonaktif**, diubah Owner di halaman Tutup Buku). Bila aktif, saldo Prive per cabang dinolkan ke Modal Pemilik dalam jurnal penutup yang sama.
+- Akun default baru (di luar daftar PRD 6.3, agar tidak di-hardcode): `tax_expense` → 6-7000, `owner_capital` → 3-1000, `owner_drawing` → 3-2000; perusahaan lama diisi lewat migration.
+- Setelah jurnal penutup: snapshot periode terakhir diperbarui, tahun buku dikunci, tahun buku + 12 periode berikutnya dibuat bila belum ada. Tahun tanpa saldo laba rugi ditutup tanpa jurnal penutup.
+- Jurnal penutup tidak bisa di-void dari menu Jurnal Umum. **Buka kembali tahun** (Owner, alasan wajib): tahun buku & periode terakhirnya dibuka, jurnal penutup dibalik (jurnal pembalik bertanggal sama); ditolak bila tahun berikutnya sudah punya periode tertutup.
+- Catatan Fase 11: laporan Laba Rugi periode yang memuat tanggal akhir tahun harus mengabaikan jurnal asal `closing` (dan pembaliknya), agar laba bulan/tahun itu tidak tampil nol.
+- **Status:** disetujui pemilik proyek.
+
+### D-099 · Jurnal PPh Final UMKM bulanan (ASUMSI, wajib diverifikasi konsultan pajak)
+- **Omzet bruto** = total **kredit** akun-akun pendapatan yang dipilih di Pengaturan Pajak (bawaan 4-1000 Penjualan dan 4-2000 Pendapatan Jasa) pada jurnal **posted** bertanggal di bulan itu: tanpa PPN, **tidak dikurangi** retur maupun diskon. Jurnal yang di-void, jurnal pembalik, saldo awal, dan jurnal penutup tidak dihitung. Dipilih pemilik proyek (opsi A1).
+- Pajak = omzet × tarif PPh Final UMKM yang aktif & berlaku di akhir bulan (master tarif), dibulatkan sesuai pengaturan pembulatan pajak, lalu dibagi ke cabang proporsional terhadap omzet cabang (sisa pembulatan ke cabang omzet terbesar).
+- Hasilnya **jurnal draft** (asal `pph_final_umkm`) bertanggal akhir bulan: (D) Beban Pajak (`tax_expense`) dan (K) Utang PPh Final UMKM per cabang. Satu jurnal per bulan: menjalankan ulang menghitung ulang draft yang sama; bila sudah diposting harus di-void dulu. Periode harus masih terbuka. Hak: `journal.create`.
+- Draft ini bisa diposting atau dihapus dari menu Jurnal Umum, tetapi **tidak diubah lewat form** jurnal umum (form itu satu cabang, sehingga baris per cabang akan hilang); isinya diperbarui dengan menghitung ulang.
+- Akun dasar omzet disimpan di `company_settings` (`tax.pph_final_umkm_revenue_account_ids`), hanya akun detail bertipe pendapatan, wajib diisi bila skema aktif.
+- **Status:** disetujui pemilik proyek; definisi omzet wajib diverifikasi konsultan pajak klien sebelum produksi.

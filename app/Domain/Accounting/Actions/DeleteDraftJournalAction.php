@@ -19,7 +19,7 @@ final class DeleteDraftJournalAction
 
     public function execute(User $actor, Journal $journal): void
     {
-        if (! $journal->isEditable() || ! app(BranchAccess::class)->canAccessBranch($actor, $journal->branch_id)) {
+        if (! $journal->isDeletable() || ! app(BranchAccess::class)->canAccessBranch($actor, $journal->branch_id)) {
             throw AccountingException::make('not_editable');
         }
 

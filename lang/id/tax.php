@@ -60,6 +60,7 @@ return [
             'is_pkp' => 'Perusahaan PKP (Pengusaha Kena Pajak)',
             'prices_include_vat' => 'Harga sudah termasuk PPN',
             'pph_final_umkm_enabled' => 'Memakai skema PPh Final UMKM',
+            'pph_final_umkm_revenue_accounts' => 'Akun dasar omzet bruto',
             'default_vat_rate' => 'Tarif PPN default',
             'rounding_mode' => 'Metode pembulatan',
             'rounding_precision' => 'Ketelitian',
@@ -68,6 +69,7 @@ return [
             'is_pkp' => 'Bila tidak PKP, PPN tidak dihitung di penjualan, dan PPN dari supplier masuk ke harga pokok/beban.',
             'prices_include_vat' => 'Bawaan untuk dokumen baru; bisa diubah per dokumen.',
             'pph_final_umkm_enabled' => 'PPh Final dihitung di akhir bulan dari omzet bruto dan dibuat sebagai jurnal draft.',
+            'pph_final_umkm_revenue_accounts' => 'Omzet bruto = total kredit akun-akun ini pada jurnal posted bulan itu (tanpa PPN, tidak dikurangi retur/diskon). Wajib diverifikasi konsultan pajak.',
             'default_vat_rate' => 'Tarif PPN yang otomatis dipilih di dokumen baru. Wajib untuk perusahaan PKP.',
             'rounding' => 'Pajak dihitung per dokumen, lalu dibulatkan. Bawaan: rupiah penuh, setengah ke atas.',
         ],
@@ -85,6 +87,8 @@ return [
     ],
 
     'errors' => [
+        'pph_final_umkm_accounts_required' => 'Pilih minimal satu akun pendapatan sebagai dasar omzet PPh Final UMKM.',
+        'pph_final_umkm_accounts_invalid' => 'Dasar omzet PPh Final UMKM hanya boleh akun detail bertipe pendapatan.',
         'type_required' => 'Jenis pajak wajib dipilih.',
         'rate_invalid' => 'Tarif harus antara 0 dan 100 persen.',
         'multiplier_invalid' => 'Pengali DPP harus bilangan bulat 1–1000.',

@@ -26,6 +26,9 @@ final class TaxSettingsService
 
     public const ROUNDING_PRECISION = 'tax.rounding_precision';
 
+    /** Akun pendapatan dasar omzet bruto PPh Final UMKM (D-099). */
+    public const PPH_FINAL_UMKM_REVENUE_ACCOUNTS = 'tax.pph_final_umkm_revenue_account_ids';
+
     public function get(): TaxSettings
     {
         /** @var array<string, mixed> $values */
@@ -67,5 +70,28 @@ final class TaxSettingsService
     public function hasSettings(): bool
     {
         return CompanySetting::query()->where('key', self::IS_PKP)->exists();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function pphFinalUmkmRevenueAccountIds(): array
+    {
+        $value = CompanySetting::query()->where('key', self::PPH_FINAL_UMKM_REVENUE_ACCOUNTS)->value('value');
+
+        return is_array($value) ? array_values(array_map('intval', array_filter($value, 'is_numeric'))) : [];
+    }
+
+    public function hasPphFinalUmkmRevenueAccounts(): bool
+    {
+        return CompanySetting::query()->where('key', self::PPH_FINAL_UMKM_REVENUE_ACCOUNTS)->exists();
+    }
+
+    /**
+     * @param  list<int>  $accountIds
+     */
+    public function savePphFinalUmkmRevenueAccountIds(array $accountIds): void
+    {
+        CompanySetting::query()->updateOrCreate(['key' => self::PPH_FINAL_UMKM_REVENUE_ACCOUNTS], ['value' => array_values($accountIds)]);
     }
 }

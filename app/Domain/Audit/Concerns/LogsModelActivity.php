@@ -15,7 +15,8 @@ use Spatie\Activitylog\Support\LogOptions;
  *
  * - Dibuat/diubah/dihapus: hanya atribut yang berubah, nilai sebelum & sesudah dalam bentuk mentah database
  *   (uang tetap desimal string, tidak pernah float).
- * - Perubahan status draft → posted dicatat sebagai event `posted`; ke void (atau `voided_at` terisi) sebagai `voided`.
+ * - Perubahan status draft → posted dicatat sebagai event `posted`; ke void (atau `voided_at` terisi) sebagai `voided`;
+ *   periode/tahun buku open → closed sebagai `closed`, closed → open sebagai `reopened` (alasannya ikut tercatat).
  * - Baris dokumen tidak dicatat per baris; jumlah barisnya disimpan di properti `lines_count`.
  *
  * @mixin Model
@@ -66,6 +67,8 @@ trait LogsModelActivity
             $event = match (true) {
                 ($new['status'] ?? null) === 'void', ($new['voided_at'] ?? null) !== null && ($old['voided_at'] ?? null) === null => 'voided',
                 ($new['status'] ?? null) === 'posted' && ($old['status'] ?? null) === 'draft' => 'posted',
+                ($new['status'] ?? null) === 'closed' && ($old['status'] ?? null) === 'open' => 'closed',
+                ($new['status'] ?? null) === 'open' && ($old['status'] ?? null) === 'closed' => 'reopened',
                 default => null,
             };
 

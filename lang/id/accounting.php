@@ -31,6 +31,8 @@ return [
         'opening_balance' => 'Saldo awal',
         'reversal' => 'Jurnal pembalik',
         'document' => 'Dokumen',
+        'closing' => 'Jurnal penutup',
+        'pph_final_umkm' => 'PPh Final UMKM',
     ],
 
     'period_status' => [
@@ -79,6 +81,9 @@ return [
         'opening_balance_equity' => 'Saldo awal ekuitas',
         'bank_charges' => 'Beban administrasi bank',
         'purchase_expense' => 'Beban pembelian (non-stok/jasa)',
+        'tax_expense' => 'Beban pajak',
+        'owner_capital' => 'Modal pemilik',
+        'owner_drawing' => 'Prive',
     ],
 
     'account' => [
@@ -207,7 +212,12 @@ return [
         'change_start_description' => 'Hanya bisa selama belum ada jurnal. Tahun buku dan periode dibuat ulang mulai bulan yang dipilih.',
         'start_changed' => 'Bulan awal tahun buku diubah. Tahun buku :name dibuat ulang.',
         'periods' => 'Periode',
-        'close_note' => 'Tutup buku bulanan dan tahunan tersedia di fase Tutup Buku.',
+        'close_note' => 'Tutup bulan, tutup tahun, dan buka kembali dilakukan di menu Jurnal & Buku Besar → Tutup Buku.',
+        'closed_by' => 'Ditutup oleh',
+        'closed_at' => 'Ditutup pada',
+        'closing_journal' => 'Jurnal penutup',
+        'reopen_reason' => 'Alasan dibuka kembali',
+        'open_closing_page' => 'Buka halaman Tutup Buku',
     ],
 
     'number_format' => [
@@ -270,6 +280,8 @@ return [
         'already_void' => 'Jurnal :number sudah di-void.',
         'void_reversal' => 'Jurnal pembalik tidak bisa di-void.',
         'void_document_journal' => 'Jurnal ini berasal dari dokumen; batalkan lewat dokumennya.',
+        'void_closing_journal' => 'Jurnal penutup tidak bisa di-void; buka kembali tahun bukunya di menu Tutup Buku.',
+        'closing_origin_required' => 'Hanya jurnal penutup yang boleh diposting ke periode yang sudah ditutup.',
         'period_missing' => 'Belum ada periode akuntansi untuk tanggal :date. Buat tahun buku terlebih dahulu di Pengaturan → Tahun Buku & Periode.',
         'period_closed' => 'Periode :period sudah ditutup. Transaksi di periode tertutup tidak diizinkan.',
         'fiscal_year_overlap' => 'Tahun buku tersebut tumpang tindih dengan tahun buku yang sudah ada.',
