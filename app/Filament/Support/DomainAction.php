@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Filament\Support;
 
 use App\Domain\Accounting\Exceptions\AccountingException;
+use App\Domain\CashBank\Exceptions\BankException;
 use App\Domain\CashBank\Exceptions\CashBankException;
+use App\Domain\Import\Exceptions\ImportException;
 use App\Domain\Inventory\Exceptions\InventoryException;
 use App\Domain\Purchasing\Exceptions\PurchasingException;
 use App\Domain\Sales\Exceptions\SalesException;
@@ -36,7 +38,7 @@ final class DomainAction
     {
         try {
             return $callback();
-        } catch (CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
+        } catch (BankException|CashBankException|AccountingException|InventoryException|SalesException|PurchasingException|MasterDataException|VoidException|ImportException|TaxException|PlanLimitExceeded|MemberManagementException|InvalidArgumentException $exception) {
             Notification::make()
                 ->danger()
                 ->title($exception->getMessage())

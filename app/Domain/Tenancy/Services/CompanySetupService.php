@@ -8,6 +8,7 @@ use App\Domain\Accounting\Setup\CopyDefaultChartOfAccounts;
 use App\Domain\Accounting\Setup\CreateCurrentFiscalYear;
 use App\Domain\Accounting\Setup\CreateDefaultAccountMappings;
 use App\Domain\Accounting\Setup\CreateDefaultDocumentNumberFormats;
+use App\Domain\CashBank\Setup\CreateDefaultBankProfilesAndRules;
 use App\Domain\CashBank\Setup\CreateDefaultCashBankAccounts;
 use App\Domain\Inventory\Setup\CreateDefaultUnits;
 use App\Domain\Tax\Setup\CreateDefaultTaxSettings;
@@ -36,6 +37,7 @@ final class CompanySetupService
         CreateDefaultDocumentNumberFormats::class,
         CreateDefaultUnits::class,
         CreateDefaultCashBankAccounts::class,
+        CreateDefaultBankProfilesAndRules::class,
         AssignOwner::class,
     ];
 

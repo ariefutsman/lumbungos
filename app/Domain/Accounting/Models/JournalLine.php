@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Accounting\Models;
 
+use App\Domain\CashBank\Models\BankStatementLine;
 use App\Domain\Tenancy\Concerns\BelongsToCompany;
 use App\Domain\Tenancy\Models\Branch;
 use App\Support\Money\Money;
@@ -11,6 +12,7 @@ use App\Support\Money\MoneyCast;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
@@ -81,5 +83,15 @@ class JournalLine extends Model
     public function partner(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Baris mutasi bank yang dicocokkan ke baris jurnal ini (PRD 10.2).
+     *
+     * @return HasOne<BankStatementLine, $this>
+     */
+    public function bankStatementLine(): HasOne
+    {
+        return $this->hasOne(BankStatementLine::class);
     }
 }

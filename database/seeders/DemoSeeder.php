@@ -8,12 +8,18 @@ use App\Domain\Accounting\Actions\CreateManualJournalAction;
 use App\Domain\Accounting\Actions\PostJournalAction;
 use App\Domain\Accounting\Actions\SaveOpeningBalancesAction;
 use App\Domain\Accounting\Models\Account;
+use App\Domain\CashBank\Actions\ImportBankStatementAction;
 use App\Domain\CashBank\Actions\PostCashTransactionAction;
 use App\Domain\CashBank\Actions\SaveCashBankAccountAction;
 use App\Domain\CashBank\Actions\SaveCashTransactionAction;
 use App\Domain\CashBank\Actions\VoidCashTransactionAction;
 use App\Domain\CashBank\Enums\CashTransactionType;
+use App\Domain\CashBank\Models\BankImportProfile;
 use App\Domain\CashBank\Models\CashBankAccount;
+use App\Domain\CashBank\Services\BankMatcher;
+use App\Domain\CashBank\Services\ReconciliationService;
+use App\Domain\Import\Actions\UploadImportAction;
+use App\Domain\Import\Enums\ImportType;
 use App\Domain\Inventory\Actions\FillStockOpnameLinesAction;
 use App\Domain\Inventory\Actions\PostStockAdjustmentAction;
 use App\Domain\Inventory\Actions\PostStockTransferAction;
@@ -54,7 +60,9 @@ use App\Domain\Tenancy\Models\Plan;
 use App\Domain\Tenancy\Models\Warehouse;
 use App\Domain\Tenancy\Services\CurrentCompany;
 use App\Models\User;
+use App\Support\Money\Money;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data demo lokal (bukan produksi). Semua kata sandi: "password".
@@ -126,6 +134,7 @@ class DemoSeeder extends Seeder
             $this->seedSales($owner);
             $this->seedPurchases($owner);
             $this->seedCash($owner, $bandung);
+            $this->seedBankAndImports($owner);
         });
     }
 
@@ -546,5 +555,53 @@ class DemoSeeder extends Seeder
                 app(PostJournalAction::class)->execute($owner, $journal);
             }
         }
+    }
+
+    /**
+     * Mutasi bank demo (PRD 10.2): transaksi rekening Mandiri bulan ini (sebagian bergeser 1 hari) ditambah biaya admin & bunga
+     * yang belum dicatat, lalu satu impor pelanggan yang masih pratinjau dengan satu baris salah (PRD 10.1).
+     */
+    private function seedBankAndImports(User $owner): void
+    {
+        $disk = Storage::disk(config('import.disk'));
+        $companyId = app(CurrentCompany::class)->id();
+        $mandiri = CashBankAccount::query()->whereHas('account', fn ($query) => $query->where('code', '1-1201'))->sole();
+        $today = app(PeriodService::class)->today();
+        $start = $today->startOfMonth();
+
+        $lines = app(BankMatcher::class)->candidateQuery($mandiri->account_id)
+            ->whereBetween('journal_lines.date', [$start->toDateString(), $today->toDateString()])
+            ->orderBy('journal_lines.date')
+            ->orderBy('journal_lines.id')
+            ->get();
+
+        $balance = app(ReconciliationService::class)->bookBalance($mandiri->account_id, $start->subDay());
+        $rows = [];
+        $format = fn (Money $amount): string => str_replace('.', ',', $amount->toDecimalString());
+
+        foreach ($lines as $index => $line) {
+            $in = $line->debit;
+            $out = $line->credit;
+            $balance = $balance->plus($in)->minus($out);
+            $date = $index % 2 === 1 ? min($line->date->addDay(), $today) : $line->date;
+            $rows[] = [$date->format('d/m/Y'), mb_strtoupper(mb_substr((string) ($line->journal?->description ?? 'TRANSFER'), 0, 40)), $in->isZero() ? '' : $format($in), $out->isZero() ? '' : $format($out), $format($balance)];
+        }
+
+        foreach ([['BIAYA ADM BULANAN', null, '15000'], ['BUNGA JASA GIRO', '42500', null]] as [$description, $in, $out]) {
+            $balance = $balance->plus($in ?? '0')->minus($out ?? '0');
+            $rows[] = [$today->format('d/m/Y'), $description, $in === null ? '' : $format(Money::of($in)), $out === null ? '' : $format(Money::of($out)), $format($balance)];
+        }
+
+        $csv = "Tanggal;Keterangan;Masuk;Keluar;Saldo\n".implode("\n", array_map(fn (array $row): string => implode(';', $row), $rows))."\n";
+        $path = "imports/{$companyId}/bank/demo-mutasi-mandiri.csv";
+        $disk->put($path, $csv);
+
+        $profileId = (int) BankImportProfile::query()->where('name', 'Format umum LumbungOS')->value('id');
+        app(ImportBankStatementAction::class)->execute($owner, $mandiri->id, $profileId, $path, 'mutasi-mandiri-'.$today->format('Y-m').'.csv');
+
+        $customers = "kode,nama,telepon,termin_hari\nPLG-IMP-01,Toko Sinar Jaya,0812000111,30\nPLG-IMP-02,,0812000222,14\n";
+        $customerPath = "imports/{$companyId}/demo-pelanggan.csv";
+        $disk->put($customerPath, $customers);
+        app(UploadImportAction::class)->execute($owner, ImportType::Customers, $customerPath, 'pelanggan-baru.csv');
     }
 }

@@ -653,3 +653,34 @@ input.lumbung-money {
 .lumbung-report-compact td {
     padding: 10px 12px;
 }
+
+/* ---------- Rekonsiliasi bank ---------- */
+.lumbung-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.lumbung-badge-success {
+    background-color: #e6f2ec;
+    color: #1f7a4d;
+}
+
+.lumbung-badge-danger {
+    background-color: #f8e7e0;
+    color: #a33a12;
+}
+
+.lumbung-badge-warning {
+    background-color: #fbf1dc;
+    color: #7a4c08;
+}
+
+.lumbung-muted {
+    display: block;
+    color: var(--lumbung-text-muted);
+    font-size: 13px;
+}

@@ -345,8 +345,42 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Laporan pajak wajib menyaring dokumen posted (D-087) → Fase 11.
 - Ekspor audit log → bila diminta.
 
+## Fase 9 — Impor Excel & Mutasi Bank ✅ Selesai (7 Des 2026)
+
+### Selesai
+- **Database:** `import_batches`; `bank_import_profiles`, `bank_statements`, `bank_statement_lines` (status `unmatched`/`matched`/`created`/`ignored`, hash duplikat unik, tautan ke baris jurnal & dokumen sumber), `bank_rules`, `bank_reconciliations`. Uang DECIMAL(20,2).
+- **Impor Excel** (`app/Domain/Import`, D-092, D-093):
+  - 9 jenis: COA, pelanggan, supplier, produk, saldo awal akun, saldo awal piutang, saldo awal utang, saldo awal stok, jurnal umum.
+  - Template `.xlsx` (sheet Data + Petunjuk), unggah `.xlsx`/`.csv` (maks. 10 MB, 5.000 baris), pratinjau kering dengan error per baris & kolom, proses di job antrean, riwayat batch, file error yang bisa diunduh.
+  - Master per baris; jurnal & saldo awal atomik. Kode yang sudah ada = error (tidak menimpa). Jurnal default draft, opsi langsung posting.
+- **Mutasi bank** (`app/Domain/CashBank`, D-094 s.d. D-096):
+  - Profil impor per bank (mapping kolom, mode nominal split/signed/flag, format tanggal & desimal) + preset Format umum, BCA, Mandiri, BRI, BNI (perlu diverifikasi).
+  - Impor rekening koran dengan deteksi duplikat (hash + urutan kemunculan), pencocokan otomatis ±3 hari, cocokkan manual, buat transaksi (kas masuk/keluar, penerimaan, pembayaran supplier), abaikan, lepas.
+  - Aturan bank (kata kunci → saran akun), laporan rekonsiliasi (saldo bank vs buku, daftar belum cocok), simpan bila selisih 0.
+- **UI Filament:**
+  - Pengaturan → **Impor Data** (pilih jenis, unduh template, unggah) dan **Riwayat Impor** (ringkasan, tabel error, Proses, unduh file error).
+  - Kas & Bank → **Mutasi Bank** (impor, cocokkan otomatis, aksi per baris, hapus rekening koran), **Rekonsiliasi Bank**, **Profil Impor Bank**, **Aturan Bank**.
+- **Policy:** `ImportBatchPolicy`, `BankStatementPolicy`, `BankRulePolicy`, `BankImportProfilePolicy`.
+- **Data demo:** rekening koran Mandiri bulan berjalan (8 baris cocok, biaya admin & bunga belum dicatat, rekonsiliasi selisih 0) dan satu batch impor pelanggan tervalidasi dengan satu baris error.
+- **Test:** 812 test lulus (2.902 asersi) di PostgreSQL (paralel 6 proses); Pint bersih.
+
+### Acceptance Criteria Fase 9
+| AC | Status | Bukti |
+|---|---|---|
+| File dengan baris error tidak mengubah data sama sekali (jurnal/saldo awal) | ✅ | `tests/Feature/Import/OpeningImportTest.php`: saldo awal akun, piutang, utang, stok, dan jurnal dengan satu baris error → tidak ada jurnal/dokumen/mutasi stok tersimpan, batch `failed`; jurnal tidak seimbang ditolak |
+| Template, pratinjau-validasi, queue, riwayat impor | ✅ | `MasterImportTest.php` (pratinjau tidak menyimpan, error per baris & kolom, kode sudah ada, file error, baca xlsx dari template, simpan per baris), `ImportUiTest.php` (unduh template, unggah, proses lewat job, akses per peran) |
+| Duplikat mutasi terdeteksi | ✅ | `tests/Feature/Bank/StatementImportTest.php`: unggah ulang file sama ditolak, file tumpang tindih hanya menyimpan baris baru, dua transaksi identik dalam satu file tetap dua baris |
+| Profil mapping, pencocokan otomatis, bank rules | ✅ | `StatementImportTest.php` (mode split/signed/flag, baris dilewati, nominal tak terbaca), `MatchingReconciliationTest.php` (±3 hari, jarak terdekat, seri dibiarkan, jurnal void dilepas, saran aturan) |
+| Laporan rekonsiliasi seimbang setelah semua dicocokkan | ✅ | `MatchingReconciliationTest.php`: selisih 0 setelah semua baris cocok/dibuatkan transaksi; tidak bisa disimpan bila selisih ≠ 0; `BankUiTest.php` halaman & aksi |
+| `php artisan test` hijau & Pint bersih | ✅ | 812 lulus; Pint passed |
+
+### Belum / ditunda
+- Format preset BCA/Mandiri/BRI/BNI perlu diverifikasi dengan contoh file nyata dari klien.
+- Impor konversi satuan produk dan pembaruan (overwrite) data master lewat impor → bila diminta.
+- Perusahaan yang dibuat sebelum Fase 9 belum punya preset profil & aturan bank (bisa dibuat manual).
+
 ## Langkah berikutnya
-Fase 9 — Impor Excel & Mutasi Bank (PRD Bagian 14).
+Fase 10 — Tutup Buku (PRD Bagian 11 dan 14).
 
 ## Catatan lingkungan lokal
 - PHP default di PATH masih 8.2; jalankan perintah dengan PHP 8.4, mis. `export PATH=/opt/homebrew/opt/php@8.4/bin:$PATH` atau `brew link php@8.4`.

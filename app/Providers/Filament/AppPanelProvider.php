@@ -8,6 +8,7 @@ use App\Domain\Tenancy\Models\Company;
 use App\Filament\Pages\Accounting\AccountMappings;
 use App\Filament\Pages\Accounting\OpeningBalances;
 use App\Filament\Pages\Auth\Register;
+use App\Filament\Pages\CashBank\BankReconciliationPage;
 use App\Filament\Pages\CashBank\CashBalances;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Inventory\InventorySettings;
@@ -21,6 +22,7 @@ use App\Filament\Pages\Reports\TrialBalance;
 use App\Filament\Pages\Sales\ReceivableAging;
 use App\Filament\Pages\Sales\ReceivableCard;
 use App\Filament\Pages\Sales\SalesSettings;
+use App\Filament\Pages\Settings\ImportData;
 use App\Filament\Pages\Tax\TaxSettings;
 use App\Filament\Pages\Tenancy\EditCompanyProfile;
 use App\Filament\Pages\Tenancy\RegisterCompany;
@@ -107,6 +109,8 @@ class AppPanelProvider extends PanelProvider
                 PayableCard::class,
                 PayableAging::class,
                 CashBalances::class,
+                BankReconciliationPage::class,
+                ImportData::class,
                 SalesSettings::class,
             ])
             ->widgets([

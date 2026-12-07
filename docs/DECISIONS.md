@@ -557,3 +557,42 @@ Format: tanggal · fase · keputusan · alasan.
 - Halaman **Pengaturan → Log Audit** hanya-baca (`audit.view`: Owner, Admin, Akuntan; Kasir tidak): filter tanggal, user, aktivitas, modul; rincian tabel sebelum → sesudah.
 - Log **disimpan tanpa batas**: perintah `activitylog:clean` tidak dijadwalkan.
 - **Status:** disetujui pemilik proyek.
+
+### D-092 · Impor Excel: alur, validasi, dan batas
+- Jenis: COA, pelanggan, supplier, produk, saldo awal akun, saldo awal piutang, saldo awal utang, saldo awal stok, jurnal umum. Template `.xlsx` berisi sheet **Data** (header, kolom wajib bertanda `*`, satu baris contoh bercetak miring, sel berformat teks) dan sheet **Petunjuk**.
+- File `.xlsx` atau `.csv`, maks. **10 MB** dan **5.000 baris** data (`config/import.php`). Jenis file dicek dari **ekstensi** di domain action, bukan MIME dari browser, karena MIME CSV tidak konsisten antar-browser/OS.
+- Angka dibaca sebagai teks lalu ke desimal string (`brick/money`), tidak pernah lewat float. Tanggal `DD/MM/YYYY`, `DD-MM-YYYY`, atau `YYYY-MM-DD` (sel tanggal Excel dibaca sebagai tanggal). Nilai enum boleh kode atau labelnya.
+- Unggah = **pratinjau kering** (semua baris divalidasi di dalam transaksi yang selalu di-rollback); batch berstatus `validated` dengan daftar error per baris & kolom dan file error yang bisa diunduh (kolom template + "Kesalahan"). Proses sebenarnya dijalankan lewat tombol **Proses** → job antrean `ProcessImportJob`.
+- Data master (COA, pelanggan, supplier, produk) disimpan **per baris**: baris valid tersimpan, baris error dilewati dan masuk file error. Jurnal & semua saldo awal **atomik**: satu error saja → seluruh file di-rollback, status `failed`.
+- Kode yang sudah ada = **error**, tidak menimpa data. Konversi satuan produk tidak ikut diimpor (diatur di form produk).
+- Jurnal dikelompokkan per `no_bukti` (tanggal & cabang harus sama dalam satu bukti, wajib seimbang). Default disimpan **draft**; opsi "langsung posting" butuh izin `journal.post`. Saldo awal akun dikelompokkan per cabang, saldo awal stok per gudang; tanggal saldo awal dipilih di form.
+- **Status:** disetujui pemilik proyek.
+
+### D-093 · Hak akses impor
+- Impor Excel butuh `import.run` **dan** izin membuat data tujuannya (mis. impor pelanggan butuh izin kelola pelanggan, saldo awal stok butuh izin saldo awal stok). Jenis impor yang tidak diizinkan tidak muncul di pilihan; riwayat batch hanya bisa dilihat bila user berhak atas jenis itu.
+- Impor mutasi bank & profil impor: `import.run`. Pencocokan, buat transaksi dari mutasi, aturan bank, dan rekonsiliasi: `bank.reconcile`; "buat transaksi" juga butuh izin buat & posting dokumen yang dibuat.
+- **Status:** disetujui pemilik proyek.
+
+### D-094 · Profil impor bank & deteksi duplikat
+- Profil menyimpan mapping per huruf kolom: baris mulai, format tanggal, kolom keterangan (bisa lebih dari satu), mode nominal (`split` debit/kredit, `signed` satu kolom bertanda, `flag` nominal + kolom penanda D/K), kolom saldo, pemisah desimal, dan delimiter CSV.
+- Profil bawaan "Format umum LumbungOS", "BCA (CSV)", "Mandiri (CSV)", "BRI (CSV)", "BNI (CSV)" dibuat saat setup perusahaan dan ditandai **perlu diverifikasi** dengan contoh file nyata klien (PRD 10.2). Bisa disalin & disesuaikan. Perusahaan yang sudah ada sebelum fase ini tidak otomatis mendapat preset (hanya langkah setup perusahaan baru).
+- Baris tanpa tanggal valid atau bernominal nol dilewati (nomor barisnya dilaporkan). Nominal yang tidak terbaca menggagalkan seluruh file.
+- Hash duplikat = sha256(akun bank | tanggal | masuk | keluar | keterangan dinormalisasi | saldo | **urutan kemunculan**). Urutan kemunculan membuat dua transaksi identik di hari yang sama tetap tersimpan dua-duanya, sedangkan file yang sama diunggah ulang terdeteksi duplikat. File yang seluruhnya duplikat ditolak.
+- Rekening koran yang punya baris sudah cocok tidak bisa dihapus.
+- **Status:** disetujui pemilik proyek.
+
+### D-095 · Pencocokan mutasi bank
+- Kandidat: baris jurnal **posted** di akun bank itu, sisi sesuai arah (masuk = debit, keluar = kredit), nominal sama persis, dan belum dicocokkan ke mutasi lain. Jurnal pembalik (void) dan jurnal saldo awal tidak menjadi kandidat.
+- Otomatis: tanggal ±3 hari, pilih yang tanggalnya paling dekat; bila ada lebih dari satu kandidat dengan jarak sama, dibiarkan untuk dicocokkan manual.
+- Manual: pilih kandidat (tanpa batas tanggal), atau **buat transaksi** (kas masuk/keluar, penerimaan pelanggan, pembayaran supplier) yang langsung diposting dan dicocokkan (status `created`). Bisa diabaikan, dibatalkan pengabaiannya, atau dilepas.
+- Bila jurnal yang dicocokkan kemudian di-void, kecocokannya dilepas otomatis saat pencocokan otomatis atau laporan rekonsiliasi berikutnya.
+- Aturan bank: keterangan mengandung kata kunci (tanpa beda huruf besar/kecil) + arah → saran akun lawan; prioritas terkecil menang.
+- **Status:** disetujui pemilik proyek.
+
+### D-096 · Laporan rekonsiliasi bank
+- Saldo bank per tanggal: dari saldo baris terakhir rekening koran pada/sebelum tanggal itu, atau diisi manual.
+- Saldo buku: saldo akun di buku besar sampai tanggal itu (semua cabang).
+- Saldo bank disesuaikan = saldo bank − mutasi bank masuk belum tercatat + mutasi bank keluar belum tercatat + setoran buku belum di bank − pengeluaran buku belum di bank. Selisih = saldo disesuaikan − saldo buku.
+- "Bank belum di buku" = baris `unmatched` sampai tanggal itu (baris diabaikan tidak dihitung). "Buku belum di bank" = kandidat jurnal yang belum dicocokkan sejak tanggal rekening koran pertama sampai tanggal itu.
+- Rekonsiliasi hanya bisa **disimpan bila selisih 0**, satu per akun per tanggal.
+- **Status:** disetujui pemilik proyek.
