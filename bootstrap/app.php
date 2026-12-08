@@ -11,7 +11,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Di belakang reverse proxy/load balancer (Render, Nginx), percayai X-Forwarded-* agar skema HTTPS terbaca
+        // benar; tanpa ini URL bertanda tangan (unggahan Livewire, unduhan laporan) gagal divalidasi (D-111).
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

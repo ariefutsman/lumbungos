@@ -476,6 +476,10 @@ Tampilan dicek dengan Chrome headless (1440 px; daftar Produk juga 390 px): Pela
 - Dari fase sebelumnya: perbandingan periode laporan (v1.1), verifikasi rekap pajak oleh konsultan (D-104).
 - Pertanyaan terbuka PRD 17 (paket & harga, domain) diputuskan klien sebelum rilis.
 
+## Server demo (pasca-Fase 12)
+- `Dockerfile`, `docker/`, `.dockerignore`, `render.yaml`, dan `docs/DEPLOY-DEMO.md` dibuat untuk demo gratis di Render + Neon (D-111). `bootstrap/app.php` mempercayai proxy.
+- Belum: image Docker belum di-build lokal (Docker tidak terpasang); build pertama diverifikasi di Render.
+
 ## Langkah berikutnya
 Semua fase PRD Bagian 14 selesai. Sebelum rilis: jalankan skenario uji wajib (PRD 15) pada data demo di server staging mengikuti `docs/DEPLOY.md`, uji pemulihan backup, dan putuskan pertanyaan terbuka PRD 17.
 

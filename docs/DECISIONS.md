@@ -708,3 +708,11 @@ Format: tanggal · fase · keputusan · alasan.
 - Produksi: semua URL dibuat HTTPS (`URL::forceHttps`); header keamanan, HSTS, firewall, dan SSL diatur di Nginx/server (docs/DEPLOY.md).
 - Halaman **Bantuan** (`/bantuan`) untuk semua peran: panduan singkat per topik dari `lang/id/help.php`; tautan hanya tampil bila pengguna boleh membuka halaman tujuan.
 - **Status:** disetujui pemilik proyek.
+
+### D-111 · Server demo gratis (Render + Neon)
+- Klien perlu melihat aplikasi sebelum VPS dibeli, tanpa biaya. Vercel ditolak: serverless tanpa queue worker, scheduler, dan filesystem yang dapat ditulis, sehingga impor Excel, hitung ulang biaya rata-rata, dan ekspor tidak berjalan.
+- Dipilih Render Web Service Docker (gratis) + PostgreSQL Neon (gratis). Apache, queue worker, dan scheduler berjalan dalam satu container (`Dockerfile`, `docker/entrypoint.sh`, `render.yaml`); panduan di `docs/DEPLOY-DEMO.md`.
+- Data demo di-seed sekali dari laptop ke Neon karena instance gratis terlalu kecil dan tidur setelah 15 menit. Container hanya menjalankan `migrate --force`.
+- `trustProxies(at: '*')` di `bootstrap/app.php`: aplikasi berada di belakang proxy TLS. Tanpa ini skema terbaca `http` dan URL bertanda tangan (unggahan Livewire, unduhan laporan) gagal divalidasi. Aman di VPS karena PHP-FPM hanya dapat diakses lewat Nginx lokal.
+- Batasan yang diterima untuk demo: file di `storage/` tidak permanen, backup harian tidak aktif, dan akun demo berkata sandi `password`. Server demo tidak boleh berisi data asli.
+- **Status:** asumsi; berlaku hanya untuk demo, produksi tetap `docs/DEPLOY.md`.
